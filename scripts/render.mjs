@@ -1,0 +1,340 @@
+#!/usr/bin/env node
+// BuilderSpace AI 日报：JSON → 三张图 PNG + 群配文
+//
+//   node scripts/render.mjs issues/2026-12-20.json            检查 + 出图
+//   node scripts/render.mjs issues/2026-12-20.json --check    只检查，不出图
+//   选项：--out <目录>（默认 out/）  --scale <倍数>（默认 2，即 1500px 宽）  --keep-html（保留中间 HTML）
+//
+// 一期三张图，每张一个榜：
+//   1 AI 产品（product），底部放「本周动手」
+//   2 AI 模型（model）
+//   3 政策和其他（上半 policy，下半 other）
+// 每类第一条可以写成大卡片（headline / body / take），其余每条一行（text）。
+// 编号三张接着排，群配文里的原文链接按编号对应。字段说明见 references/schema.md。
+// **加粗** 标重点，`反引号` 包模型名和包名（不会被折行拆开），\n 是手动断行。
+
+import { readFile, writeFile, mkdir, unlink } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const TEMPLATE = path.join(ROOT, "template");
+
+// ---------- 参数 ----------
+const args = process.argv.slice(2);
+const flag = (name) => args.includes(name);
+const opt = (name, dflt) => {
+  const i = args.indexOf(name);
+  return i >= 0 && args[i + 1] ? args[i + 1] : dflt;
+};
+const input = args.find((a, i) => !a.startsWith("--") && !["--out", "--scale"].includes(args[i - 1]));
+if (!input) {
+  console.error("用法：node scripts/render.mjs <期刊.json> [--check] [--out out] [--scale 2]");
+  process.exit(2);
+}
+const outDir = path.resolve(opt("--out", path.join(ROOT, "out")));
+const scale = Number(opt("--scale", "2"));
+
+const data = JSON.parse(await readFile(input, "utf8"));
+
+// ---------- 小工具 ----------
+const esc = (s) =>
+  String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const rich = (s) =>
+  esc(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\n/g, "<br>");
+const plain = (s) => String(s ?? "").replace(/\*\*|`|\n/g, "");
+const pad = (n) => String(n).padStart(2, "0");
+// 估算排版宽度：一个汉字算 1，英文数字算 0.55
+const width = (s) => [...plain(s)].reduce((w, c) => w + (/[\u2E80-\u9FFF\uFF00-\uFFEF\u3000-\u303F]/.test(c) ? 1 : 0.55), 0);
+const WEEK = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+
+// 四类新闻，三张图
+const CATS = {
+  product: { zh: "AI 产品", en: "Products", hint: "能直接用的 app、功能和工具" },
+  model: { zh: "AI 模型", en: "Models", hint: "新模型、价格、开源权重、下线日期" },
+  policy: { zh: "政策", en: "Policy", hint: "政府法规、公司的使用规则、学校的 AI 规定" },
+  other: { zh: "其他", en: "More", hint: "安全事件、研究、行业动态" },
+};
+for (const [k, v] of Object.entries(data.categories ?? {})) if (CATS[k]) Object.assign(CATS[k], v);
+const PAGES = [
+  { key: "product", sections: ["product"] },
+  { key: "model", sections: ["model"] },
+  { key: "policy", sections: ["policy", "other"], title: "政策和其他", en: "Policy & more" },
+];
+
+// ---------- 检查 ----------
+const errors = [];
+const warns = [];
+const BANNED = [
+  "重磅", "炸裂", "震撼", "颠覆", "王炸", "史诗级", "遥遥领先", "杀疯了", "封神", "天花板", "yyds",
+  "赋能", "闭环", "抓手", "底层逻辑", "五花八门", "意外地", "关注不迷路", "建议收藏", "一文读懂", "家人们",
+  "值得注意的是", "总而言之", "不难看出", "让我们", "引发热议", "值得关注",
+];
+const EMOJI = /\p{Extended_Pictographic}/u;
+const checkText = (where, s) => {
+  const t = String(s ?? "");
+  if ((t.match(/\*\*/g) ?? []).length % 2) errors.push(`${where}：** 没有成对`);
+  if ((t.match(/`/g) ?? []).length % 2) errors.push(`${where}：` + "`" + ` 没有成对`);
+  for (const w of BANNED) if (t.includes(w)) warns.push(`${where}：用了「${w}」，换成具体事实`);
+  if (EMOJI.test(t)) warns.push(`${where}：有 emoji，正文不放 emoji`);
+};
+
+if (data.top || data.more) errors.push("这是旧版格式（top / more）。现在按类写：product / model / policy / other，见 references/schema.md");
+
+const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(data.date ?? "");
+if (!m) errors.push("date 要写成 YYYY-MM-DD");
+const d = m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : new Date();
+
+for (const k of Object.keys(CATS)) {
+  if (data[k] !== undefined && !Array.isArray(data[k])) errors.push(`${k} 要是数组`);
+}
+const list = (k) => (Array.isArray(data[k]) ? data[k] : []);
+
+// 编号：三张图接着排
+let counter = 0;
+const pages = PAGES.map((p) => ({
+  ...p,
+  secs: p.sections.map((s) => ({ cat: s, items: list(s).map((it) => ({ ...it, cat: s, n: pad(++counter) })) })),
+}))
+  .map((p) => ({ ...p, secs: p.secs.filter((s) => s.items.length) }))
+  .filter((p) => p.secs.length);
+const all = pages.flatMap((p) => p.secs.flatMap((s) => s.items));
+if (!all.length) errors.push("一条新闻都没有：至少要写 product / model / policy / other 其中一类");
+
+const isCard = (it) => it.headline !== undefined || it.body !== undefined || it.take !== undefined;
+const seenUrls = new Map();
+const checkUrl = (where, url, n) => {
+  if (!url) return errors.push(`${where}：缺 url`);
+  if (!/^https?:\/\//.test(url)) errors.push(`${where}：url 要以 http 开头`);
+  if (seenUrls.has(url)) warns.push(`${where}：和第 ${seenUrls.get(url)} 条用了同一个链接`);
+  seenUrls.set(url, n);
+};
+
+for (const p of pages) {
+  for (const s of p.secs) {
+    s.items.forEach((it, i) => {
+      const where = `第 ${it.n} 条（${CATS[s.cat].zh}）`;
+      checkUrl(where, it.url, it.n);
+      if (it.watch !== undefined && typeof it.watch !== "boolean") errors.push(`${where}：watch 只能写 true 或 false`);
+      if (isCard(it) && i > 0) {
+        errors.push(`${where}：只有每类第一条能写成大卡片，其余用 text 写一行`);
+      } else if (isCard(it)) {
+        for (const k of ["headline", "body", "take", "source", "date"]) if (!it[k]) errors.push(`${where}：大卡片缺 ${k}`);
+        const hw = width(it.headline);
+        if (hw > 48) warns.push(`${where}：标题太长（约 ${hw.toFixed(0)} 字宽，两行最多约 48）`);
+        const bw = width(it.body);
+        if (bw < 35) warns.push(`${where}：正文太短（约 ${bw.toFixed(0)} 字），至少要有一个具体数字或条件`);
+        if (bw > 85) warns.push(`${where}：正文太长（约 ${bw.toFixed(0)} 字），压到 85 以内，三行读完`);
+        const bolds = (String(it.body ?? "").match(/\*\*(.+?)\*\*/g) ?? []).length;
+        if (bolds > 1) warns.push(`${where}：正文加粗 ${bolds} 处，最多 1 处`);
+        if (it.take && width(it.take) > 31) warns.push(`${where}：「对你」超过一行（约 ${width(it.take).toFixed(0)}，最多 31）`);
+        for (const k of ["headline", "body", "take"]) checkText(`${where} ${k}`, it[k]);
+      } else {
+        if (!it.text) errors.push(`${where}：缺 text`);
+        if (!/^\*\*.+?\*\*/.test(it.text ?? "")) warns.push(`${where}：text 开头用 **加粗** 写清是什么（配文也拿它当标题）`);
+        const tw = width(it.text) + (it.due ? 3 : 0) + (it.watch ? 3.5 : 0);
+        if (tw > 70) warns.push(`${where}：超过两行（约 ${tw.toFixed(0)}，最多 70）`);
+        checkText(where, it.text);
+      }
+    });
+  }
+  const n = p.secs.reduce((a, s) => a + s.items.length, 0);
+  const name = p.title ?? CATS[p.key].zh;
+  if (n < 2) warns.push(`「${name}」这张只有 ${n} 条：并到别的图，或者这期不发这张，不凑数`);
+  if (n > 5) warns.push(`「${name}」这张有 ${n} 条，删到 5 条以内`);
+  const cards = p.secs.filter((s) => isCard(s.items[0])).length;
+  if (!cards) warns.push(`「${name}」这张没有大卡片：把最重要的一条写成 headline / body / take，放在第一个`);
+  if (cards > 1) warns.push(`「${name}」这张有 ${cards} 张大卡片，图会太长，下半部分那条改成一行`);
+}
+if (all.length > 15) warns.push(`全期 ${all.length} 条，太多了，控制在 15 条以内`);
+
+if (data.theme) {
+  checkText("theme", data.theme);
+  if (width(data.theme) > 40) warns.push(`theme 太长（约 ${width(data.theme).toFixed(0)}），配文第一句，40 字以内`);
+}
+if (data.build) {
+  if (!data.build.title || !data.build.steps?.length) errors.push("build 要有 title 和 steps");
+  if ((data.build.steps ?? []).length > 3) warns.push("build 步骤超过 3 步，5 分钟做不完");
+  checkText("build", [data.build.title, ...(data.build.steps ?? []), data.build.cta].join(""));
+}
+
+for (const e of errors) console.error("✗ " + e);
+for (const w of warns) console.warn("! " + w);
+if (errors.length) {
+  console.error(`\n${errors.length} 个错误，没有出图。`);
+  process.exit(1);
+}
+const summary = pages.map((p) => `${p.title ?? CATS[p.key].zh} ${p.secs.reduce((a, s) => a + s.items.length, 0)} 条`).join("，");
+console.log(`检查完：${pages.length} 张图（${summary}），${warns.length} 条提醒。`);
+if (flag("--check")) process.exit(0);
+
+// ---------- 拼 HTML ----------
+const dayLabel = `${pad(d.getUTCMonth() + 1)}.${pad(d.getUTCDate())}`;
+const title = data.title ?? "AI 日报";
+const edition =
+  data.edition === "weekend"
+    ? `Weekend${data.range ? ` · ${data.range}` : ""}`
+    : `Daily · Sydney${data.issue ? ` · No.${pad(data.issue)}` : ""}`;
+const sources = data.sources ?? [...new Set(all.map((i) => i.source).filter(Boolean))];
+const pageName = (p) => (p.secs.length > 1 ? p.title : CATS[p.secs[0].cat].zh);
+const pageEn = (p) => (p.secs.length > 1 ? p.en : CATS[p.secs[0].cat].en);
+
+const flagHtml = (it) =>
+  it.watch || it.due
+    ? `<span class="flag">${it.watch ? "<b>要当心</b>" : ""}${it.due ? `<i${it.due_soft ? ' class="soft"' : ""}>${esc(it.due)}</i>` : ""}</span>`
+    : "";
+
+const cardHtml = (it) => `
+      <article class="card">
+        <div class="num">${it.n}</div>
+        <div>
+          <div class="card-top">${flagHtml(it)}<span class="meta mono">${esc(it.date)} · ${esc(it.source)}</span></div>
+          <h3>${rich(it.headline)}</h3>
+          <p>${rich(it.body)}</p>
+          <div class="take"><span class="k">对你</span><span>${rich(it.take)}</span></div>
+        </div>
+      </article>`;
+
+const rowHtml = (it) => `
+          <li class="row"><span class="n">${it.n}</span><span class="row-text">${flagHtml(it)}${rich(it.text)}</span></li>`;
+
+const secHtml = (s, multi) => {
+  const [first, ...rest] = s.items;
+  const rows = isCard(first) ? rest : s.items;
+  return `
+    <section class="sec">
+      ${multi ? `<div class="sec-head"><h2>${esc(CATS[s.cat].zh)}</h2><span class="hint">${esc(CATS[s.cat].hint)}</span></div>` : ""}
+      ${isCard(first) ? cardHtml(first) : ""}
+      ${rows.length ? `<ul class="rows">${rows.map(rowHtml).join("")}
+      </ul>` : ""}
+    </section>`;
+};
+
+const buildHtml = (b) => `
+    <aside class="build"><img class="mark" src="assets/mark.png" alt="">
+      <div class="k mono">本周动手${b.time ? ` · ${esc(b.time)}` : ""}</div>
+      <h4>${rich(b.title)}</h4>
+      <ol>${b.steps.map((s) => `<li><span>${rich(s)}</span></li>`).join("")}</ol>
+      ${b.cta ? `<p class="cta">${rich(b.cta)}</p>` : ""}
+    </aside>`;
+
+const fullFoot = `
+    <footer class="foot">
+      <div class="foot-top"><img class="logo" src="assets/logo-light.png" alt="UNSW BuilderSpace Society"><span class="site">builderspace.dev</span></div>
+      <p><b>来源</b>　${sources.map((x) => `<span class="src">${esc(x)}</span>`).join(" · ")}</p>
+      <p><b>原文</b>　按编号放在群配文里${data.leads ? `　·　<b>选题线索</b>　${esc(data.leads)}` : ""}</p>
+      <p>AI 辅助整理，发布前逐条对过原文。说错了请在群里指出，下一期更正。</p>
+    </footer>`;
+
+const pageHtml = (p, i) => {
+  const last = i === pages.length - 1;
+  const next = pages[i + 1];
+  const hint = p.secs.length > 1 ? p.secs.map((s) => CATS[s.cat].zh).join("在上，") + "在下" : CATS[p.secs[0].cat].hint;
+  return `
+  <main class="page" id="p${i + 1}">
+    <header class="mast">
+      <div class="mast-top"><img class="logo" src="assets/logo-dark.png" alt="UNSW BuilderSpace"><span class="edition mono">${esc(edition)}</span></div>
+      <div class="mast-main">
+        <div>
+          <div class="kicker">${esc(title)}<span class="sep">·</span>${dayLabel} ${WEEK[d.getUTCDay()]}</div>
+          <h1>${esc(pageName(p))}</h1>
+          <p class="hint">${esc(hint)}</p>
+        </div>
+        <div class="pager"><span class="en mono">${esc(pageEn(p))}</span><span class="cur">${i + 1}<small>/${pages.length}</small></span></div>
+      </div>
+    </header>
+    ${p.secs.map((s) => secHtml(s, p.secs.length > 1)).join("")}
+    ${i === 0 && data.build ? buildHtml(data.build) : ""}
+    ${last ? fullFoot : `
+    <footer class="next"><img class="logo" src="assets/logo-light.png" alt="UNSW BuilderSpace Society"><span class="go">下一张<b>${esc(pageName(next))}</b><span class="arrow">→</span></span></footer>`}
+  </main>`;
+};
+
+const html = `<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<base href="${pathToFileURL(TEMPLATE + "/").href}">
+<link rel="stylesheet" href="brief.css">
+<title>${esc(title)} ${dayLabel}</title></head>
+<body>${pages.map(pageHtml).join("\n")}
+</body></html>`;
+
+// ---------- 群配文 ----------
+const label = (s) => plain((/\*\*(.+?)\*\*/.exec(s ?? "") ?? [])[1] ?? String(s ?? "").split(/[：:，,]/)[0]);
+const lines = [`BuilderSpace ${title}｜${dayLabel} ${WEEK[d.getUTCDay()]}（${pages.length} 张图）`];
+if (data.theme) lines.push(plain(data.theme));
+lines.push("", "原文链接（编号和图里对应）：");
+for (const p of pages) {
+  for (const s of p.secs) {
+    lines.push("", `【${CATS[s.cat].zh}】`);
+    for (const it of s.items) {
+      const name = isCard(it) ? plain(it.short ?? it.headline) : label(it.text);
+      lines.push(`${it.n} ${it.due ? it.due + " " : ""}${name}`, it.url);
+    }
+  }
+}
+
+// ---------- 输出 ----------
+await mkdir(outDir, { recursive: true });
+const base = path.join(outDir, `ai-brief-${data.date}`);
+await writeFile(`${base}.html`, html);
+await writeFile(`${base}-配文.txt`, lines.join("\n") + "\n");
+
+if (flag("--html-only")) {
+  console.log(`HTML：${base}.html`);
+  process.exit(0);
+}
+
+let chromium;
+try {
+  ({ chromium } = await import("playwright"));
+} catch {
+  console.error("没装 playwright。先在仓库目录运行：npm install && npx playwright install chromium");
+  process.exit(1);
+}
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 750, height: 1200 }, deviceScaleFactor: scale });
+await page.goto(pathToFileURL(`${base}.html`).href, { waitUntil: "load" });
+await page.evaluate(() => document.fonts.ready);
+const broken = await page.evaluate(() => [...document.images].filter((i) => !i.naturalWidth).map((i) => i.src));
+if (broken.length) console.warn("! 有图片没加载出来：" + broken.join(", "));
+// 排版检查：一段话最后一行只剩一两个字的，提醒改写或用 \n 手动断行
+const orphans = await page.evaluate(() => {
+  const out = [];
+  const sel = ".card h3, .card p, .take > span:last-child, .row-text, .build h4, .build li";
+  for (const el of document.querySelectorAll(sel)) {
+    const r = document.createRange();
+    r.selectNodeContents(el);
+    const rects = [...r.getClientRects()].filter((x) => x.width > 0).sort((a, b) => a.top - b.top);
+    const fs = parseFloat(getComputedStyle(el).fontSize);
+    const lines = [];
+    for (const x of rects) {
+      const mid = (x.top + x.bottom) / 2;
+      const l = lines.find((l) => Math.abs(l.mid - mid) < fs * 0.6);
+      if (l) { l.left = Math.min(l.left, x.left); l.right = Math.max(l.right, x.right); }
+      else lines.push({ mid, left: x.left, right: x.right });
+    }
+    if (lines.length < 2) continue;
+    const last = lines[lines.length - 1];
+    if (last.right - last.left < fs * 2.6) {
+      const box = el.closest(".card, .row, .build");
+      const id = box?.querySelector(".num, .n")?.textContent ?? "本周动手";
+      out.push(`${id}：「…${el.textContent.trim().slice(-8)}」最后一行只剩一两个字`);
+    }
+  }
+  return out;
+});
+for (const o of orphans) console.warn("! " + o + "，改写一下或用 \\n 断行");
+
+const files = [];
+for (let i = 0; i < pages.length; i++) {
+  const file = `${base}-${i + 1}-${pages[i].key}.png`;
+  const loc = page.locator(`#p${i + 1}`);
+  await loc.screenshot({ path: file });
+  const h = await loc.evaluate((el) => el.getBoundingClientRect().height);
+  files.push(`${file}（${750 * scale} × ${Math.round(h * scale)}）`);
+}
+await browser.close();
+if (!flag("--keep-html")) await unlink(`${base}.html`);
+
+for (const f of files) console.log(`图：${f}`);
+console.log(`配文：${base}-配文.txt`);
