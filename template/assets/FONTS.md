@@ -1,6 +1,6 @@
 # 字体和图片
 
-- `logo-dark.png` / `logo-light.png` / `mark.png`：UNSW BuilderSpace Society 的 logo 和吉祥物，保留所有权利，不在仓库的 MIT 许可范围内，只用于社团自己的物料。fork 去用的请换成自己的。
+- `logo-dark.png` / `logo-light.png` / `mark.png`，以及去掉副标题的 `logo-*-plain.png`（出图用）：UNSW BuilderSpace Society 的 logo 和吉祥物，保留所有权利，不在仓库的 MIT 许可范围内，只用于社团自己的物料。fork 去用的请换成自己的。
 
 模板用下面这些打包好的字体，和官网 builderspace.dev 一致，任何电脑出图都一样：
 

@@ -111,8 +111,9 @@ const list = (k) => (Array.isArray(data[k]) ? data[k] : []);
 // 热门榜：放在第一张图新闻下面，左 Product Hunt，右 GitHub。编号 P1–P3、G1–G3
 const BOARDS = {
   ph: { title: "Product Hunt", tag: "P" },
-  github: { title: "GitHub 热门", tag: "G" },
+  github: { title: "GitHub", tag: "G" },
 };
+const boardsTitle = data.boards_title ?? (data.edition === "weekend" ? "本周热门" : "今日热门");
 const boards = Object.keys(BOARDS)
   .filter((k) => data[k] !== undefined)
   .map((k) => {
@@ -268,15 +269,16 @@ const secHtml = (s, multi) => {
 
 const boardsHtml = () => `
     <section class="sec charts">
-      <div class="sec-head"><h2>热门榜</h2></div>
+      <div class="sec-head"><h2>${esc(boardsTitle)}</h2></div>
       <div class="boards">${boards.map((b) => `
         <div class="board ${b.key}">
-          <div class="board-head"><b>${esc(b.title)}</b><span class="when">${esc(b.when)}</span></div>
+          <div class="board-head"><b>${esc(b.title)}</b></div>
           <ol>${b.items.map((it) => {
-            const [owner, repo] = b.key === "github" && it.name.includes("/") ? it.name.split("/") : [null, it.name];
+            // GitHub 图上只写仓库名，owner/repo 全名放在配文的链接里
+            const name = b.key === "github" ? it.name.split("/").pop() : it.name;
             return `
             <li><span class="rk">${it.n}</span><div>
-              <div class="bn"><span class="nm">${owner ? `<small>${esc(owner)}/</small>` : ""}<b>${esc(repo)}</b></span>${it.metric ? `<span class="metric">${esc(it.metric)}</span>` : ""}</div>
+              <div class="bn"><span class="nm"><b>${esc(name)}</b></span>${it.metric ? `<span class="metric">${esc(it.metric)}</span>` : ""}</div>
               <p>${rich(it.text)}</p>
             </div></li>`;
           }).join("")}
@@ -298,7 +300,7 @@ const buildHtml = (b) => `
 const fullFoot = `
     <footer class="foot">
       <p><b>来源</b>${sources.map((x) => `<span class="src">${esc(x)}</span>`).join(" · ")}${data.leads ? `　<b>线索</b>${esc(data.leads)}` : ""}</p>
-      <div class="foot-end"><img class="logo on-light" src="assets/logo-light.png" alt="UNSW BuilderSpace Society"><img class="logo on-dark" src="assets/logo-dark.png" alt="UNSW BuilderSpace Society"><span class="site">builderspace.dev</span></div>
+      <div class="foot-end"><img class="logo on-light" src="assets/logo-light-plain.png" alt="UNSW BuilderSpace Society"><img class="logo on-dark" src="assets/logo-dark-plain.png" alt="UNSW BuilderSpace Society"><span class="site">builderspace.dev</span></div>
     </footer>`;
 
 const buildPage = (() => { const m = pages.findIndex((p) => p.key === "model"); return m >= 0 ? m : 0; })();
@@ -309,7 +311,7 @@ const pageHtml = (p, i) => {
   <main class="page" id="p${i + 1}">
     <header class="mast">
       <img class="mast-mark" src="assets/mark.png" alt="">
-      <div class="mast-top"><img class="logo on-dark" src="assets/logo-dark.png" alt="UNSW BuilderSpace"><img class="logo on-light" src="assets/logo-light.png" alt="UNSW BuilderSpace"><span class="kicker">${esc(title)}<span class="sep">/</span><span class="mono">${esc(edition)}</span></span></div>
+      <div class="mast-top"><img class="logo on-dark" src="assets/logo-dark-plain.png" alt="UNSW BuilderSpace"><img class="logo on-light" src="assets/logo-light-plain.png" alt="UNSW BuilderSpace"><span class="kicker">${esc(title)}<span class="sep">/</span><span class="mono">${esc(edition)}</span></span></div>
       <div class="dither" aria-hidden="true"></div>
       <div class="ghost" aria-hidden="true">${esc(pageEn(p))}</div>
       <div class="mast-main">
