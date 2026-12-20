@@ -6,7 +6,7 @@
 //   选项：--out <目录>（默认 out/）  --scale <倍数>（默认 2，即 1500px 宽）  --keep-html（保留中间 HTML）
 //
 // 一期三张图，每张一个榜：
-//   1 AI 产品（product），底部放「本周动手」
+//   1 AI 产品（product），新闻下面是「热门榜」（ph = Product Hunt 前三，github = GitHub 热门前三），最后是「本周动手」
 //   2 AI 模型（model）
 //   3 政策和其他（上半 policy，下半 other）
 // 每类第一条可以写成大卡片（headline / body / take），其余每条一行（text）。
@@ -90,6 +90,21 @@ for (const k of Object.keys(CATS)) {
 }
 const list = (k) => (Array.isArray(data[k]) ? data[k] : []);
 
+// 热门榜：放在第一张图新闻下面，左 Product Hunt，右 GitHub。编号 P1–P3、G1–G3
+const BOARDS = {
+  ph: { title: "Product Hunt", tag: "P" },
+  github: { title: "GitHub 热门", tag: "G" },
+};
+const boardsHint = data.boards_hint ?? "Product Hunt 按票数，GitHub 只看 AI 相关、按涨星排";
+const boards = Object.keys(BOARDS)
+  .filter((k) => data[k] !== undefined)
+  .map((k) => {
+    const b = data[k] ?? {};
+    if (!Array.isArray(b.items)) errors.push(`${k} 要写成 { "when": "…", "items": [ … ] }`);
+    return { key: k, ...BOARDS[k], when: b.when ?? "", items: (Array.isArray(b.items) ? b.items : []).map((it, i) => ({ ...it, n: `${BOARDS[k].tag}${i + 1}` })) };
+  })
+  .filter((b) => b.items.length);
+
 // 编号：三张图接着排
 let counter = 0;
 const pages = PAGES.map((p) => ({
@@ -97,7 +112,7 @@ const pages = PAGES.map((p) => ({
   secs: p.sections.map((s) => ({ cat: s, items: list(s).map((it) => ({ ...it, cat: s, n: pad(++counter) })) })),
 }))
   .map((p) => ({ ...p, secs: p.secs.filter((s) => s.items.length) }))
-  .filter((p) => p.secs.length);
+  .filter((p) => p.secs.length || (p.key === "product" && boards.length));
 const all = pages.flatMap((p) => p.secs.flatMap((s) => s.items));
 if (!all.length) errors.push("一条新闻都没有：至少要写 product / model / policy / other 其中一类");
 
@@ -140,13 +155,28 @@ for (const p of pages) {
   }
   const n = p.secs.reduce((a, s) => a + s.items.length, 0);
   const name = p.title ?? CATS[p.key].zh;
-  if (n < 2) warns.push(`「${name}」这张只有 ${n} 条：并到别的图，或者这期不发这张，不凑数`);
+  const withBoards = p.key === "product" && boards.length;
+  if (withBoards && n > 3) warns.push(`「${name}」这张还有热门榜，新闻删到 3 条以内，不然图太长`);
+  if (withBoards && !n) continue;
+  if (n < 2 && !withBoards) warns.push(`「${name}」这张只有 ${n} 条：并到别的图，或者这期不发这张，不凑数`);
   if (n > 5) warns.push(`「${name}」这张有 ${n} 条，删到 5 条以内`);
   const cards = p.secs.filter((s) => isCard(s.items[0])).length;
   if (!cards) warns.push(`「${name}」这张没有大卡片：把最重要的一条写成 headline / body / take，放在第一个`);
   if (cards > 1) warns.push(`「${name}」这张有 ${cards} 张大卡片，图会太长，下半部分那条改成一行`);
 }
 if (all.length > 15) warns.push(`全期 ${all.length} 条，太多了，控制在 15 条以内`);
+for (const b of boards) {
+  if (b.items.length !== 3) warns.push(`${b.title}：榜单固定放前三，现在是 ${b.items.length} 条`);
+  if (!b.when) warns.push(`${b.title}：没写 when（例如「12/19 日榜」「本周」）`);
+  for (const it of b.items) {
+    const where = `${it.n}（${b.title}）`;
+    for (const k of ["name", "text"]) if (!it[k]) errors.push(`${where}：缺 ${k}`);
+    if (!it.metric) warns.push(`${where}：没写 metric（票数或涨星，例如「617 票」「+5,515 ★」）`);
+    checkUrl(where, it.url, it.n);
+    if (width(it.text) > 36) warns.push(`${where}：介绍超过两行（约 ${width(it.text).toFixed(0)}，最多 36）`);
+    checkText(where, it.text);
+  }
+}
 
 if (data.theme) {
   checkText("theme", data.theme);
@@ -164,7 +194,7 @@ if (errors.length) {
   console.error(`\n${errors.length} 个错误，没有出图。`);
   process.exit(1);
 }
-const summary = pages.map((p) => `${p.title ?? CATS[p.key].zh} ${p.secs.reduce((a, s) => a + s.items.length, 0)} 条`).join("，");
+const summary = pages.map((p) => `${p.title ?? CATS[p.key].zh} ${p.secs.reduce((a, s) => a + s.items.length, 0)} 条`).join("，") + (boards.length ? `，热门榜 ${boards.map((b) => b.title).join(" + ")}` : "");
 console.log(`检查完：${pages.length} 张图（${summary}），${warns.length} 条提醒。`);
 if (flag("--check")) process.exit(0);
 
@@ -175,9 +205,9 @@ const edition =
   data.edition === "weekend"
     ? `Weekend${data.range ? ` · ${data.range}` : ""}`
     : `Daily · Sydney${data.issue ? ` · No.${pad(data.issue)}` : ""}`;
-const sources = data.sources ?? [...new Set(all.map((i) => i.source).filter(Boolean))];
-const pageName = (p) => (p.secs.length > 1 ? p.title : CATS[p.secs[0].cat].zh);
-const pageEn = (p) => (p.secs.length > 1 ? p.en : CATS[p.secs[0].cat].en);
+const sources = data.sources ?? [...new Set([...all.map((i) => i.source), ...boards.map((b) => (b.key === "ph" ? "Product Hunt" : "GitHub"))].filter(Boolean))];
+const pageName = (p) => (p.secs.length > 1 ? p.title : CATS[p.secs[0]?.cat ?? p.key].zh);
+const pageEn = (p) => (p.secs.length > 1 ? p.en : CATS[p.secs[0]?.cat ?? p.key].en);
 
 const flagHtml = (it) =>
   it.watch || it.due
@@ -210,6 +240,25 @@ const secHtml = (s, multi) => {
     </section>`;
 };
 
+const boardsHtml = () => `
+    <section class="sec charts">
+      <div class="sec-head"><h2>热门榜</h2><span class="hint">${esc(boardsHint)}</span></div>
+      <div class="boards">${boards.map((b) => `
+        <div class="board ${b.key}">
+          <div class="board-head"><b>${esc(b.title)}</b><span class="when">${esc(b.when)}</span></div>
+          <ol>${b.items.map((it) => {
+            const [owner, repo] = b.key === "github" && it.name.includes("/") ? it.name.split("/") : [null, it.name];
+            return `
+            <li><span class="rk">${it.n}</span><div>
+              <div class="bn"><span class="nm">${owner ? `<small>${esc(owner)}/</small>` : ""}<b>${esc(repo)}</b></span>${it.metric ? `<span class="metric">${esc(it.metric)}</span>` : ""}</div>
+              <p>${rich(it.text)}</p>
+            </div></li>`;
+          }).join("")}
+          </ol>
+        </div>`).join("")}
+      </div>
+    </section>`;
+
 const buildHtml = (b) => `
     <aside class="build"><img class="mark" src="assets/mark.png" alt="">
       <div class="k mono">本周动手${b.time ? ` · ${esc(b.time)}` : ""}</div>
@@ -229,7 +278,7 @@ const fullFoot = `
 const pageHtml = (p, i) => {
   const last = i === pages.length - 1;
   const next = pages[i + 1];
-  const hint = p.secs.length > 1 ? p.secs.map((s) => CATS[s.cat].zh).join("在上，") + "在下" : CATS[p.secs[0].cat].hint;
+  const hint = p.secs.length > 1 ? p.secs.map((s) => CATS[s.cat].zh).join("在上，") + "在下" : CATS[p.secs[0]?.cat ?? p.key].hint;
   return `
   <main class="page" id="p${i + 1}">
     <header class="mast">
@@ -244,6 +293,7 @@ const pageHtml = (p, i) => {
       </div>
     </header>
     ${p.secs.map((s) => secHtml(s, p.secs.length > 1)).join("")}
+    ${p.key === "product" && boards.length ? boardsHtml() : ""}
     ${i === 0 && data.build ? buildHtml(data.build) : ""}
     ${last ? fullFoot : `
     <footer class="next"><img class="logo" src="assets/logo-light.png" alt="UNSW BuilderSpace Society"><span class="go">下一张<b>${esc(pageName(next))}</b><span class="arrow">→</span></span></footer>`}
@@ -269,6 +319,12 @@ for (const p of pages) {
     for (const it of s.items) {
       const name = isCard(it) ? plain(it.short ?? it.headline) : label(it.text);
       lines.push(`${it.n} ${it.due ? it.due + " " : ""}${name}`, it.url);
+    }
+  }
+  if (p.key === "product") {
+    for (const b of boards) {
+      lines.push("", `【${b.title}${b.when ? ` · ${b.when}` : ""}】`);
+      for (const it of b.items) lines.push(`${it.n} ${it.name}${it.metric ? `（${it.metric}）` : ""}`, it.url);
     }
   }
 }
@@ -300,7 +356,7 @@ if (broken.length) console.warn("! 有图片没加载出来：" + broken.join(",
 // 排版检查：一段话最后一行只剩一两个字的，提醒改写或用 \n 手动断行
 const orphans = await page.evaluate(() => {
   const out = [];
-  const sel = ".card h3, .card p, .take > span:last-child, .row-text, .build h4, .build li";
+  const sel = ".card h3, .card p, .take > span:last-child, .row-text, .board p, .build h4, .build li";
   for (const el of document.querySelectorAll(sel)) {
     const r = document.createRange();
     r.selectNodeContents(el);
@@ -316,8 +372,8 @@ const orphans = await page.evaluate(() => {
     if (lines.length < 2) continue;
     const last = lines[lines.length - 1];
     if (last.right - last.left < fs * 2.6) {
-      const box = el.closest(".card, .row, .build");
-      const id = box?.querySelector(".num, .n")?.textContent ?? "本周动手";
+      const box = el.closest(".card, .row, .board li, .build");
+      const id = box?.querySelector(".num, .n, .rk")?.textContent ?? "本周动手";
       out.push(`${id}：「…${el.textContent.trim().slice(-8)}」最后一行只剩一两个字`);
     }
   }

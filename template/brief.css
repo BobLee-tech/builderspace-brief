@@ -156,6 +156,31 @@ h1, h2 { text-wrap: balance; }
 .row .n { font-family: var(--f-mono); font-size: 12.5px; color: var(--faint); padding-top: 4px; letter-spacing: 0.03em; }
 .row-text { font-size: 16.5px; line-height: 1.62; color: var(--body); }
 
+/* ---------- 热门榜（第一张，新闻下面）：左 Product Hunt，右 GitHub ---------- */
+.charts { padding-top: 26px; }
+.boards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.board { background: var(--white); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px 4px; }
+.board-head {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  height: 34px; padding-bottom: 8px; border-bottom: 1.5px solid var(--ink);
+}
+.board-head b { font-family: var(--f-latin); font-weight: 700; font-size: 17px; line-height: 1.2; color: var(--ink); letter-spacing: -0.005em; white-space: nowrap; }
+.board-head .when { font-size: 12px; line-height: 1.2; color: var(--mute); text-align: right; }
+.board ol { list-style: none; }
+.board li { display: grid; grid-template-columns: 30px 1fr; padding: 11px 0 10px; border-bottom: 1px solid var(--line); }
+.board li:last-child { border-bottom: 0; }
+.rk {
+  font-family: var(--f-latin); font-weight: 600; font-size: 15px; line-height: 1.35;
+  background: var(--silver-dark);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.bn { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.bn .nm { min-width: 0; overflow-wrap: anywhere; line-height: 1.35; }
+.bn b { font-family: var(--f-latin); font-weight: 600; font-size: 16px; color: var(--ink); }
+.bn small { font-family: var(--f-latin); font-size: 12.5px; color: var(--mute); }
+.bn .metric { flex: none; font-family: var(--f-latin); font-weight: 600; font-size: 13px; color: var(--ink); white-space: nowrap; }
+.board p { margin-top: 4px; font-size: 14px; line-height: 1.55; color: var(--body); text-wrap: pretty; }
+
 /* ---------- 本周动手（第一张底部） ---------- */
 .build {
   margin: 16px var(--pad) 0;

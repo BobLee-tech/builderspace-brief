@@ -1,13 +1,13 @@
 ---
 name: builderspace-brief
-description: 做 UNSW BuilderSpace 的「AI 日报」：用 AIHOT 和一手来源找过去一两天（周末版一周）的 AI 新闻，按 AI 产品 / AI 模型 / 政策和其他分成三个榜，每个榜一张图，榜首一条写成大卡片、其余一行一条，第一张底部配一个 5 分钟的「本周动手」，再出一段带原文链接的群配文。用户说「做今天的 AI 日报 / 群新闻 / 早报 / AI 新闻图 / 这周的 AI 新闻 / builderspace-brief」，或给了几条新闻链接要做成图时使用。只负责做图和配文，不负责发群。
+description: 做 UNSW BuilderSpace 的「AI 日报」：用 AIHOT 和一手来源找过去一两天（周末版一周）的 AI 新闻，按 AI 产品 / AI 模型 / 政策和其他分成三个榜，每个榜一张图，榜首一条写成大卡片、其余一行一条；第一张还有「热门榜」（Product Hunt 前三 + GitHub 热门前三）和一个 5 分钟的「本周动手」，再出一段带原文链接的群配文。用户说「做今天的 AI 日报 / 群新闻 / 早报 / AI 新闻图 / 这周的 AI 新闻 / builderspace-brief」，或给了几条新闻链接要做成图时使用。只负责做图和配文，不负责发群。
 ---
 
 # BuilderSpace AI 日报
 
 产出四个文件，放在用户当前工作文件夹的 `out/` 里，交给用户自己发：
 
-1. `out/ai-brief-YYYY-MM-DD-1-product.png`：AI 产品榜，底部带「本周动手」
+1. `out/ai-brief-YYYY-MM-DD-1-product.png`：AI 产品榜，新闻下面是「热门榜」，底部是「本周动手」
 2. `out/ai-brief-YYYY-MM-DD-2-model.png`：AI 模型榜
 3. `out/ai-brief-YYYY-MM-DD-3-policy.png`：政策和其他（政策在上，其他在下）
 4. `out/ai-brief-YYYY-MM-DD-配文.txt`：发图时一起贴的文字，按编号列原文链接
@@ -25,6 +25,7 @@ description: 做 UNSW BuilderSpace 的「AI 日报」：用 AIHOT 和一手来�
 | 窄报头 | `AI 日报 · 12.20 周日`、这张图的名字（AI 产品 / AI 模型 / 政策和其他）、第几张 |
 | 榜首 | 这一类最重要的一条：标题 + 两三行事实 + 一句「对你」 |
 | 其余 | 一行一条，按重要程度往下排 |
+| 热门榜 | 只在第一张、新闻下面：左边 Product Hunt 前三（按票数），右边 GitHub 热门前三（只看 AI 相关，按涨星），编号 P1–P3、G1–G3 |
 | 本周动手 | 只在第一张底部：一个 5–15 分钟的小练习，最后一句叫大家发群里 |
 | 页脚 | 前两张写「下一张：…」，最后一张放来源、选题线索和更正说明 |
 
@@ -41,8 +42,8 @@ description: 做 UNSW BuilderSpace 的「AI 日报」：用 AIHOT 和一手来�
 ### 2. 攒候选：先拉 AIHOT，再补一手来源
 
 ```bash
-node <skill 目录>/scripts/leads.mjs --out out          # 日报：AIHOT 日报 + 热点 + 24 小时精选
-node <skill 目录>/scripts/leads.mjs --week --out out   # 周末版：热点 + 7 天精选 30 条 + 7 天教程
+node <skill 目录>/scripts/leads.mjs --out out          # 日报：AIHOT 日报 + 热点 + 24 小时精选；GitHub 今日热门；Product Hunt 昨天日榜
+node <skill 目录>/scripts/leads.mjs --week --out out   # 周末版：热点 + 7 天精选 30 条 + 7 天教程；GitHub 本周热门；Product Hunt 本周周榜
 ```
 
 线索存在 `out/leads-日期.md`。AIHOT（aihot.news）是中文 AI 资讯站，有编辑精选、热点榜（多个独立信源同时在讲的事），每条都带原文链接。它省掉了大海捞针，但它的选题是给所有人的，不是给学生 builder 的，所以：
@@ -66,7 +67,15 @@ node <skill 目录>/scripts/leads.mjs --week --out out   # 周末版：热点 + 
 - `policy` **政策**：政府法规、公司的使用规则、学校的 AI 规定
 - `other` **其他**：安全事件、研究、行业动态
 
-每类按总分排，分最高的当榜首，每张图留 2–5 条。某张图凑不够 2 条，就把那一条并到最接近的一类，或者这期少发一张，脚本会提醒。
+每类按总分排，分最高的当榜首，每张图留 2–5 条。某张图凑不够 2 条，就把那一条并到最接近的一类，或者这期少发一张，脚本会提醒。有热门榜时，产品新闻最多 3 条。
+
+### 3b. 热门榜（第一张）
+
+两个榜照搬排名，不按我们的口味挑，规则见 [references/selection.md](references/selection.md)：
+
+- **Product Hunt 前三**：日报用美西时间昨天的日榜，周末版用本周周榜，按网页上的顺序取前三，写票数。Product Hunt 网站会拦脚本：设了 `PRODUCT_HUNT_TOKEN` 时 `leads.mjs` 会走官方 API 自动拉，没设就在线索文件里给出榜单网址。这时有浏览器工具就自己打开读；没有就请用户打开网页，把前三名的名字、一句话介绍和票数贴过来。**不要编排名和票数。**
+- **GitHub 热门前三**：`leads.mjs` 已经按涨星从多到少排好。只看和 AI 相关的，成人、盗版、赌博、攻击类工具跳过，取前三，写涨星数。每个仓库打开 README 核对它是做什么的。
+- 每条一句话介绍（两行以内），说清是什么、给谁用。官方自己的说法写「官方说」。
 
 ### 4. 写
 
@@ -102,6 +111,7 @@ node <skill 目录>/scripts/render.mjs issues/2026-12-20.json --out out
 - [ ] 每条放对了图：能直接打开用的是产品，要调用或下载的是模型，规则是政策
 - [ ] 标题都在一行或在自然的地方断开；模型名、包名没被拆开（用反引号包）
 - [ ] 「对你」都是具体动作，不是「值得关注」「可以了解一下」
+- [ ] 热门榜的名次、票数和涨星和网页一致，没跳过不该跳的
 - [ ] 本周动手真的 15 分钟内能做完，不花钱
 - [ ] 配文里的编号和图里一致，链接打得开
 - [ ] 没有成员名字、没确认的合作方、作业代写相关内容

@@ -22,6 +22,9 @@
 | `model` | 是* | 第二张图「AI 模型」 |
 | `policy` | 是* | 第三张图上半「政策」 |
 | `other` | 是* | 第三张图下半「其他」 |
+| `ph` | 建议 | 热门榜左栏「Product Hunt」，见下 |
+| `github` | 建议 | 热门榜右栏「GitHub 热门」，见下 |
+| `boards_hint` | 否 | 热门榜标题旁的小字，默认「Product Hunt 按票数，GitHub 只看 AI 相关、按涨星排」 |
 | `build` | 建议 | 「本周动手」，放在第一张底部，见下 |
 | `leads` | 否 | 选题线索来源，用了 AIHOT 就写 `AIHOT`，显示在最后一张的页脚 |
 | `sources` | 否 | 页脚的来源列表。不写就从各条的 `source` 去重生成 |
@@ -66,6 +69,33 @@
   { "watch": true, "due": "1/22", "text": "**Claude API 下线 `claude-opus-4-5`**：\n官方建议换成 `claude-opus-5-5`", "source": "Anthropic", "url": "https://…" }
 ]
 ```
+
+## 热门榜 `ph` / `github`
+
+放在第一张图的新闻下面，左右两栏。每栏固定前三，编号 P1–P3、G1–G3，配文里的链接也按这个编号。
+
+```json
+"ph": {
+  "when": "12/19 日榜",
+  "items": [
+    { "name": "LayerPx", "text": "把零散想法整理成计划树，一个人或团队都能用", "metric": "617 票", "url": "https://www.producthunt.com/products/layer-4" }
+  ]
+},
+"github": {
+  "when": "今日涨星",
+  "items": [
+    { "name": "stablyai/orca", "text": "用自己的 Claude Code 或 Codex 订阅同时跑一队 Agent", "metric": "+19,157 ★", "url": "https://github.com/stablyai/orca" }
+  ]
+}
+```
+
+| 字段 | 必填 | 说明 |
+|---|---|---|
+| `when` | 建议 | 栏目右上角的时间：日报写「12/19 日榜」「今日涨星」，周末版写「本周 · 截至 12/20」「本周涨星」 |
+| `items[].name` | 是 | 产品名；GitHub 写 `owner/repo`，图上 owner 会显示成灰色小字 |
+| `items[].text` | 是 | 一句话介绍，两行以内（约 36 字宽） |
+| `items[].metric` | 建议 | 票数或涨星，照网页抄，例如「617 票」「+5,515 ★」 |
+| `items[].url` | 是 | Product Hunt 产品页或 GitHub 仓库地址 |
 
 ## 本周动手 `build`
 

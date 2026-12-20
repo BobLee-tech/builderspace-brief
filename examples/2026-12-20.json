@@ -20,16 +20,57 @@
       "url": "https://claude.com/changelog/claude-sheets-is-generally-available"
     },
     {
-      "text": "**Claude 桌面版 Quick write**：在任何应用里按住右\u00a0Command（Windows\u00a0右\u00a0Ctrl）说话，字直接打到光标处，免费版也能开",
+      "text": "**Claude 桌面版 Quick write**：在任何应用里按住右 Command（Windows 右 Ctrl）说话，字直接打到光标处，免费版也能开",
       "source": "Anthropic",
       "url": "https://claude.com/changelog/dictate-with-quick-write"
-    },
-    {
-      "text": "**Grok Build 能做手机 App 了**：云端 Agent 有装好 Xcode 和模拟器的 Mac 虚拟机，也能跑 Android 模拟器，目前是测试版",
-      "source": "xAI",
-      "url": "https://grok.com/news/grok-build-adds-mac-vms"
     }
   ],
+  "ph": {
+    "when": "本周 · 截至 12/20",
+    "items": [
+      {
+        "name": "LayerPx",
+        "text": "把零散想法整理成计划树，一个人或团队都能用",
+        "metric": "617 票",
+        "url": "https://www.producthunt.com/products/layer-4"
+      },
+      {
+        "name": "PixVerse V7",
+        "text": "PixVerse 新一代 AI 视频生成模型",
+        "metric": "492 票",
+        "url": "https://www.producthunt.com/products/pixverse"
+      },
+      {
+        "name": "Ateve",
+        "text": "给 AI Agent 用的搜索 API，官方说成本远低于 Exa",
+        "metric": "452 票",
+        "url": "https://www.producthunt.com/products/ateve"
+      }
+    ]
+  },
+  "github": {
+    "when": "本周涨星",
+    "items": [
+      {
+        "name": "stablyai/orca",
+        "text": "用自己的 Claude Code 或 Codex 订阅同时跑一队 Agent，手机上也能管",
+        "metric": "+19,157 ★",
+        "url": "https://github.com/stablyai/orca"
+      },
+      {
+        "name": "DietrichGebert/ponytail",
+        "text": "让 Agent 少写代码：只写任务需要的，校验和安全处理不删",
+        "metric": "+6,668 ★",
+        "url": "https://github.com/DietrichGebert/ponytail"
+      },
+      {
+        "name": "mksglu/context-mode",
+        "text": "把工具输出挡在 Agent 上下文外，本地运行，支持 Claude Code、Codex 等",
+        "metric": "+5,515 ★",
+        "url": "https://github.com/mksglu/context-mode"
+      }
+    ]
+  },
   "model": [
     {
       "headline": "Gemini Helium 上线，API 免费层就能调",

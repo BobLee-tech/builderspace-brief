@@ -10,7 +10,7 @@ UNSW BuilderSpace Society 的 AI 日报模板：一套选题和写作规范，�
 
 三张 1500px 宽的图，每张大约一屏，每张一个榜：
 
-1. **AI 产品**：能直接用的 app、功能和工具。底部带「本周动手」：一个 5–15 分钟的小练习，做完发群里
+1. **AI 产品**：能直接用的 app、功能和工具。下面是「热门榜」：Product Hunt 前三 + GitHub 热门前三。底部是「本周动手」：一个 5–15 分钟的小练习，做完发群里
 2. **AI 模型**：新模型、价格、开源权重、下线日期
 3. **政策和其他**：上半是政策（法规、公司使用规则、学校规定），下半是其他（安全事件、研究、行业动态）
 
@@ -36,7 +36,7 @@ Codex 用户把路径换成 `~/.agents/skills/builderspace-brief`（旧版 Codex
 
 ## 用法二：自己写
 
-1. 拉线索：`node scripts/leads.mjs`（周末版加 `--week`），打开 `out/leads-日期.md` 挑新闻，每条点进原文核对
+1. 拉线索：`node scripts/leads.mjs`（周末版加 `--week`），打开 `out/leads-日期.md` 挑新闻，每条点进原文核对。里面还有 GitHub 热门；Product Hunt 要设 `PRODUCT_HUNT_TOKEN` 才能自动拉，不然照里面给的网址打开榜单看
 2. 复制 [examples/2026-12-20.json](examples/2026-12-20.json) 到 `issues/` 下，改成当天的日期
 3. 按 [references/writing.md](references/writing.md) 填内容，字段说明见 [references/schema.md](references/schema.md)
 4. 出图：
@@ -61,7 +61,7 @@ node scripts/render.mjs issues/2026-12-21.json
 | `references/sources.md` | 去哪找、怎么核对，AIHOT 怎么用 |
 | `references/schema.md` | JSON 字段 |
 | `template/` | 图的 CSS、logo、字体 |
-| `scripts/leads.mjs` | 从 AIHOT 拉选题线索 |
+| `scripts/leads.mjs` | 拉选题线索：AIHOT、GitHub 热门、Product Hunt 榜单 |
 | `scripts/render.mjs` | 检查 + 出图 + 生成配文 |
 | `examples/` | 一期完整样刊 |
 
