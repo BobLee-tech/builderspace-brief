@@ -1,6 +1,7 @@
 /* BuilderSpace AI 日报 — 三张图模板（v3）
    每期三张图，每张一个榜：AI 产品 / AI 模型 / 政策和其他。
-   每张：窄报头（日报名 · 日期 · 第几张）→ 榜首大卡片 → 其余每条一行 →（第一张）本周动手 → 页脚
+   每张：窄报头（logo + 日报名日期 / 大标题 + 第几张）→ 榜首大卡片 → 其余每条一行 →（第一张）热门榜、本周动手 → 页脚
+   图上不放说明性的小字：分类说明、英文标签、榜单时间都不上图，需要的信息放在配文里。
    品牌口径：黑、白、银色金属感，和官网一致；吉祥物的琥珀色是唯一的彩色。
    画布 750px 宽，按 2 倍导出（1500px）。 */
 
@@ -73,26 +74,23 @@ h1, h2 { text-wrap: balance; }
 }
 .mast > * { position: relative; }
 .mast-top { display: flex; justify-content: space-between; align-items: center; }
-.mast-top .logo { height: 28px; display: block; }
-.mast-top .edition { font-size: 12px; color: #9c98a6; }
-.mast-main { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 22px; }
-.kicker { font-size: 15px; font-weight: 600; color: #cfcbd6; letter-spacing: 0.04em; }
+.mast-top .logo { height: 24px; display: block; }
+.kicker { font-size: 16px; font-weight: 600; color: #cfcbd6; letter-spacing: 0.04em; }
 .kicker .sep { margin: 0 8px; color: #5f5a68; }
+.mast-main { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 30px; }
 .mast h1 {
-  margin-top: 8px;
-  font-size: 54px; line-height: 1.05; font-weight: 800; letter-spacing: 0.02em;
+  font-size: 62px; line-height: 1; font-weight: 800; letter-spacing: 0.02em;
+  padding-bottom: 4px;
   background: var(--silver);
   -webkit-background-clip: text; background-clip: text; color: transparent;
 }
-.mast .hint { margin-top: 10px; font-size: 15px; color: #9c98a6; letter-spacing: 0.02em; }
-.pager { text-align: right; padding-bottom: 2px; }
-.pager .en { display: block; font-size: 12px; color: #9c98a6; margin-bottom: 8px; }
-.pager .cur {
+.pager {
   font-family: var(--f-latin); font-weight: 600; font-size: 72px; line-height: .8; letter-spacing: -0.03em;
+  padding-bottom: 6px;
   background: var(--silver);
   -webkit-background-clip: text; background-clip: text; color: transparent;
 }
-.pager .cur small { font-size: 26px; letter-spacing: 0; -webkit-text-fill-color: #6f6a78; margin-left: 2px; }
+.pager small { font-size: 26px; letter-spacing: 0; -webkit-text-fill-color: #6f6a78; margin-left: 2px; }
 
 /* ---------- 要当心 / 截止日期 ---------- */
 .flag { display: inline-flex; vertical-align: 2px; margin-right: 8px; line-height: 1; white-space: nowrap; }
@@ -113,9 +111,8 @@ h1, h2 { text-wrap: balance; }
 /* ---------- 每一类 ---------- */
 .sec { padding: 22px var(--pad) 0; }
 .sec + .sec { padding-top: 28px; }
-.sec-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 12px; }
+.sec-head { margin-bottom: 12px; }
 .sec-head h2 { font-size: 22px; font-weight: 700; color: var(--ink); letter-spacing: 0.02em; }
-.sec-head .hint { font-size: 13px; color: var(--mute); letter-spacing: 0.02em; }
 
 /* 榜首大卡片 */
 .card {
@@ -134,7 +131,7 @@ h1, h2 { text-wrap: balance; }
 }
 .card-top { display: flex; align-items: center; gap: 0; margin-bottom: 10px; }
 .card-top .flag { vertical-align: 0; margin-right: 10px; }
-.card-top .meta { font-size: 12px; color: var(--mute); letter-spacing: 0.05em; }
+.card-top .meta { font-family: var(--f-latin); font-size: 13.5px; font-weight: 500; color: var(--mute); letter-spacing: 0.01em; }
 .card h3 { font-size: 22px; line-height: 1.42; font-weight: 700; color: var(--ink); margin-bottom: 7px; }
 .card p { font-size: 17px; line-height: 1.7; }
 .card p strong {
@@ -161,11 +158,9 @@ h1, h2 { text-wrap: balance; }
 .boards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .board { background: var(--white); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px 4px; }
 .board-head {
-  display: flex; justify-content: space-between; align-items: center; gap: 8px;
-  height: 34px; padding-bottom: 8px; border-bottom: 1.5px solid var(--ink);
+  font-family: var(--f-latin); font-weight: 700; font-size: 18px; line-height: 1.2; color: var(--ink);
+  padding-bottom: 10px; border-bottom: 1.5px solid var(--ink);
 }
-.board-head b { font-family: var(--f-latin); font-weight: 700; font-size: 17px; line-height: 1.2; color: var(--ink); letter-spacing: -0.005em; white-space: nowrap; }
-.board-head .when { font-size: 12px; line-height: 1.2; color: var(--mute); text-align: right; }
 .board ol { list-style: none; }
 .board li { display: grid; grid-template-columns: 30px 1fr; padding: 11px 0 10px; border-bottom: 1px solid var(--line); }
 .board li:last-child { border-bottom: 0; }
@@ -175,9 +170,7 @@ h1, h2 { text-wrap: balance; }
   -webkit-background-clip: text; background-clip: text; color: transparent;
 }
 .bn { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.bn .nm { min-width: 0; overflow-wrap: anywhere; line-height: 1.35; }
-.bn b { font-family: var(--f-latin); font-weight: 600; font-size: 16px; color: var(--ink); }
-.bn small { font-family: var(--f-latin); font-size: 12.5px; color: var(--mute); }
+.bn .nm { min-width: 0; overflow-wrap: anywhere; line-height: 1.35; font-family: var(--f-latin); font-weight: 600; font-size: 16.5px; color: var(--ink); }
 .bn .metric { flex: none; font-family: var(--f-latin); font-weight: 600; font-size: 13px; color: var(--ink); white-space: nowrap; }
 .board p { margin-top: 4px; font-size: 14px; line-height: 1.55; color: var(--body); text-wrap: pretty; }
 
@@ -190,7 +183,7 @@ h1, h2 { text-wrap: balance; }
   padding: 22px 26px 22px;
 }
 .build .mark { position: absolute; right: -14px; bottom: -22px; width: 132px; }
-.build .k { font-size: 12px; color: var(--amber); margin-bottom: 9px; }
+.build .k { font-size: 14px; font-weight: 600; letter-spacing: 0.04em; color: var(--amber); margin-bottom: 8px; }
 .build h4 { font-size: 20px; line-height: 1.45; font-weight: 700; color: #fff; margin-bottom: 10px; padding-right: 96px; }
 .build ol { list-style: none; counter-reset: s; padding-right: 96px; }
 .build li { counter-increment: s; display: grid; grid-template-columns: 26px 1fr; font-size: 16px; line-height: 1.62; color: #d6d2dd; padding: 2px 0; }
@@ -201,12 +194,11 @@ h1, h2 { text-wrap: balance; }
 /* ---------- 页脚 ---------- */
 .next {
   margin-top: 22px;
-  padding: 15px var(--pad);
+  padding: 16px var(--pad);
   border-top: 1px solid var(--line-2);
   background: var(--white);
-  display: flex; justify-content: space-between; align-items: center;
+  display: flex; justify-content: flex-end; align-items: center;
 }
-.next .logo { height: 22px; display: block; }
 .next .go { font-size: 14.5px; color: var(--mute); }
 .next .go b { margin: 0 8px 0 10px; color: var(--ink); font-weight: 700; font-size: 16px; }
 .next .arrow { font-family: var(--f-latin); color: var(--ink); font-size: 16px; }
@@ -218,7 +210,7 @@ h1, h2 { text-wrap: balance; }
   background: var(--white);
 }
 .foot-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-.foot-top .logo { height: 26px; display: block; }
+.foot-top .logo { height: 22px; display: block; }
 .foot-top .site { font-family: var(--f-latin); font-size: 14.5px; color: var(--ink); font-weight: 500; }
 .foot p { font-size: 13px; line-height: 1.7; color: var(--mute); }
 .foot p b { color: var(--body); font-weight: 600; }

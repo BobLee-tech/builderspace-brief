@@ -19,7 +19,7 @@ https://www.producthunt.com/products/pixverse
 P3 Ateve（452 票）
 https://www.producthunt.com/products/ateve
 
-【GitHub 热门 · 本周涨星】
+【GitHub · 本周涨星】
 G1 stablyai/orca（+19,157 ★）
 https://github.com/stablyai/orca
 G2 DietrichGebert/ponytail（+6,668 ★）

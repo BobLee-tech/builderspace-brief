@@ -50,16 +50,16 @@ const WEEK = ["周日", "周一", "周二", "周三", "周四", "周五", "周�
 
 // 四类新闻，三张图
 const CATS = {
-  product: { zh: "AI 产品", en: "Products", hint: "能直接用的 app、功能和工具" },
-  model: { zh: "AI 模型", en: "Models", hint: "新模型、价格、开源权重、下线日期" },
-  policy: { zh: "政策", en: "Policy", hint: "政府法规、公司的使用规则、学校的 AI 规定" },
-  other: { zh: "其他", en: "More", hint: "安全事件、研究、行业动态" },
+  product: { zh: "AI 产品" },
+  model: { zh: "AI 模型" },
+  policy: { zh: "政策" },
+  other: { zh: "其他" },
 };
 for (const [k, v] of Object.entries(data.categories ?? {})) if (CATS[k]) Object.assign(CATS[k], v);
 const PAGES = [
   { key: "product", sections: ["product"] },
   { key: "model", sections: ["model"] },
-  { key: "policy", sections: ["policy", "other"], title: "政策和其他", en: "Policy & more" },
+  { key: "policy", sections: ["policy", "other"], title: "政策和其他" },
 ];
 
 // ---------- 检查 ----------
@@ -93,9 +93,9 @@ const list = (k) => (Array.isArray(data[k]) ? data[k] : []);
 // 热门榜：放在第一张图新闻下面，左 Product Hunt，右 GitHub。编号 P1–P3、G1–G3
 const BOARDS = {
   ph: { title: "Product Hunt", tag: "P" },
-  github: { title: "GitHub 热门", tag: "G" },
+  github: { title: "GitHub", tag: "G" },
 };
-const boardsHint = data.boards_hint ?? "Product Hunt 按票数，GitHub 只看 AI 相关、按涨星排";
+const boardsTitle = data.boards_title ?? (data.edition === "weekend" ? "本周热门" : "今日热门");
 const boards = Object.keys(BOARDS)
   .filter((k) => data[k] !== undefined)
   .map((k) => {
@@ -201,13 +201,13 @@ if (flag("--check")) process.exit(0);
 // ---------- 拼 HTML ----------
 const dayLabel = `${pad(d.getUTCMonth() + 1)}.${pad(d.getUTCDate())}`;
 const title = data.title ?? "AI 日报";
-const edition =
+// 报头右上角只写一行：日报名 + 日期；周末版写覆盖的日期
+const kicker =
   data.edition === "weekend"
-    ? `Weekend${data.range ? ` · ${data.range}` : ""}`
-    : `Daily · Sydney${data.issue ? ` · No.${pad(data.issue)}` : ""}`;
+    ? `${esc(title)} 周末版<span class="sep">·</span>${esc(data.range ?? `${dayLabel} ${WEEK[d.getUTCDay()]}`)}`
+    : `${esc(title)}${data.issue ? ` No.${pad(data.issue)}` : ""}<span class="sep">·</span>${dayLabel} ${WEEK[d.getUTCDay()]}`;
 const sources = data.sources ?? [...new Set([...all.map((i) => i.source), ...boards.map((b) => (b.key === "ph" ? "Product Hunt" : "GitHub"))].filter(Boolean))];
 const pageName = (p) => (p.secs.length > 1 ? p.title : CATS[p.secs[0]?.cat ?? p.key].zh);
-const pageEn = (p) => (p.secs.length > 1 ? p.en : CATS[p.secs[0]?.cat ?? p.key].en);
 
 const flagHtml = (it) =>
   it.watch || it.due
@@ -218,7 +218,7 @@ const cardHtml = (it) => `
       <article class="card">
         <div class="num">${it.n}</div>
         <div>
-          <div class="card-top">${flagHtml(it)}<span class="meta mono">${esc(it.date)} · ${esc(it.source)}</span></div>
+          <div class="card-top">${flagHtml(it)}<span class="meta">${esc(it.date)} · ${esc(it.source)}</span></div>
           <h3>${rich(it.headline)}</h3>
           <p>${rich(it.body)}</p>
           <div class="take"><span class="k">对你</span><span>${rich(it.take)}</span></div>
@@ -233,7 +233,7 @@ const secHtml = (s, multi) => {
   const rows = isCard(first) ? rest : s.items;
   return `
     <section class="sec">
-      ${multi ? `<div class="sec-head"><h2>${esc(CATS[s.cat].zh)}</h2><span class="hint">${esc(CATS[s.cat].hint)}</span></div>` : ""}
+      ${multi ? `<div class="sec-head"><h2>${esc(CATS[s.cat].zh)}</h2></div>` : ""}
       ${isCard(first) ? cardHtml(first) : ""}
       ${rows.length ? `<ul class="rows">${rows.map(rowHtml).join("")}
       </ul>` : ""}
@@ -242,15 +242,16 @@ const secHtml = (s, multi) => {
 
 const boardsHtml = () => `
     <section class="sec charts">
-      <div class="sec-head"><h2>热门榜</h2><span class="hint">${esc(boardsHint)}</span></div>
+      <div class="sec-head"><h2>${esc(boardsTitle)}</h2></div>
       <div class="boards">${boards.map((b) => `
         <div class="board ${b.key}">
-          <div class="board-head"><b>${esc(b.title)}</b><span class="when">${esc(b.when)}</span></div>
+          <div class="board-head">${esc(b.title)}</div>
           <ol>${b.items.map((it) => {
-            const [owner, repo] = b.key === "github" && it.name.includes("/") ? it.name.split("/") : [null, it.name];
+            // GitHub 图上只写仓库名，owner/repo 全名放在配文的链接里
+            const name = b.key === "github" ? it.name.split("/").pop() : it.name;
             return `
             <li><span class="rk">${it.n}</span><div>
-              <div class="bn"><span class="nm">${owner ? `<small>${esc(owner)}/</small>` : ""}<b>${esc(repo)}</b></span>${it.metric ? `<span class="metric">${esc(it.metric)}</span>` : ""}</div>
+              <div class="bn"><b class="nm">${esc(name)}</b>${it.metric ? `<span class="metric">${esc(it.metric)}</span>` : ""}</div>
               <p>${rich(it.text)}</p>
             </div></li>`;
           }).join("")}
@@ -261,7 +262,7 @@ const boardsHtml = () => `
 
 const buildHtml = (b) => `
     <aside class="build"><img class="mark" src="assets/mark.png" alt="">
-      <div class="k mono">本周动手${b.time ? ` · ${esc(b.time)}` : ""}</div>
+      <div class="k">本周动手${b.time ? ` · ${esc(b.time)}` : ""}</div>
       <h4>${rich(b.title)}</h4>
       <ol>${b.steps.map((s) => `<li><span>${rich(s)}</span></li>`).join("")}</ol>
       ${b.cta ? `<p class="cta">${rich(b.cta)}</p>` : ""}
@@ -269,34 +270,28 @@ const buildHtml = (b) => `
 
 const fullFoot = `
     <footer class="foot">
-      <div class="foot-top"><img class="logo" src="assets/logo-light.png" alt="UNSW BuilderSpace Society"><span class="site">builderspace.dev</span></div>
+      <div class="foot-top"><img class="logo" src="assets/logo-light-plain.png" alt="UNSW BuilderSpace Society"><span class="site">builderspace.dev</span></div>
       <p><b>来源</b>　${sources.map((x) => `<span class="src">${esc(x)}</span>`).join(" · ")}</p>
-      <p><b>原文</b>　按编号放在群配文里${data.leads ? `　·　<b>选题线索</b>　${esc(data.leads)}` : ""}</p>
-      <p>AI 辅助整理，发布前逐条对过原文。说错了请在群里指出，下一期更正。</p>
+      <p>原文链接在群配文里${data.leads ? ` · 选题线索 ${esc(data.leads)}` : ""} · 有错请在群里指出</p>
     </footer>`;
 
 const pageHtml = (p, i) => {
   const last = i === pages.length - 1;
   const next = pages[i + 1];
-  const hint = p.secs.length > 1 ? p.secs.map((s) => CATS[s.cat].zh).join("在上，") + "在下" : CATS[p.secs[0]?.cat ?? p.key].hint;
   return `
   <main class="page" id="p${i + 1}">
     <header class="mast">
-      <div class="mast-top"><img class="logo" src="assets/logo-dark.png" alt="UNSW BuilderSpace"><span class="edition mono">${esc(edition)}</span></div>
+      <div class="mast-top"><img class="logo" src="assets/logo-dark-plain.png" alt="UNSW BuilderSpace"><span class="kicker">${kicker}</span></div>
       <div class="mast-main">
-        <div>
-          <div class="kicker">${esc(title)}<span class="sep">·</span>${dayLabel} ${WEEK[d.getUTCDay()]}</div>
-          <h1>${esc(pageName(p))}</h1>
-          <p class="hint">${esc(hint)}</p>
-        </div>
-        <div class="pager"><span class="en mono">${esc(pageEn(p))}</span><span class="cur">${i + 1}<small>/${pages.length}</small></span></div>
+        <h1>${esc(pageName(p))}</h1>
+        <div class="pager">${i + 1}<small>/${pages.length}</small></div>
       </div>
     </header>
     ${p.secs.map((s) => secHtml(s, p.secs.length > 1)).join("")}
     ${p.key === "product" && boards.length ? boardsHtml() : ""}
     ${i === 0 && data.build ? buildHtml(data.build) : ""}
     ${last ? fullFoot : `
-    <footer class="next"><img class="logo" src="assets/logo-light.png" alt="UNSW BuilderSpace Society"><span class="go">下一张<b>${esc(pageName(next))}</b><span class="arrow">→</span></span></footer>`}
+    <footer class="next"><span class="go">下一张<b>${esc(pageName(next))}</b><span class="arrow">→</span></span></footer>`}
   </main>`;
 };
 
