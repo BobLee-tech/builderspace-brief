@@ -1,0 +1,70 @@
+BuilderSpace AI 早报｜12.20 周日（3 张图）
+这周两件和澳洲有关：Gemini 智能体免费上线，政府说明年给前沿 AI 立法
+
+原文链接（编号和图里对应）：
+
+【AI 产品】
+01 Gemini 智能体澳洲上线
+https://blog.google/intl/en-au/products/explore-get-answers/the-new-gemini-agent-australia/
+02 Claude Sheets 正式上线
+https://claude.com/changelog/claude-sheets-is-generally-available
+03 Claude 桌面版 Quick write
+https://claude.com/changelog/dictate-with-quick-write
+
+【Product Hunt · 本周 · 截至 12/20】
+P1 LayerPx（617 票）
+https://www.producthunt.com/products/layer-4
+P2 PixVerse V7（492 票）
+https://www.producthunt.com/products/pixverse
+P3 Ateve（452 票）
+https://www.producthunt.com/products/ateve
+
+【GitHub 热门 · 本周涨星】
+G1 stablyai/orca（+19,157 ★）
+https://github.com/stablyai/orca
+G2 DietrichGebert/ponytail（+6,668 ★）
+https://github.com/DietrichGebert/ponytail
+G3 mksglu/context-mode（+5,515 ★）
+https://github.com/mksglu/context-mode
+
+【AI 模型】
+04 Gemini Helium 免费可调
+https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-helium/
+05 Meta 开源 Muse Glimmer 1.5
+https://dev.meta.ai/models/muse-glimmer
+06 OpenAI 发布 GPT-Live-1.2
+https://openai.com/index/introducing-gpt-live-1-2/
+07 1/14 OpenAI API 下线旧模型
+https://developers.openai.com/api/docs/deprecations
+08 1/22 Claude API 下线 claude-opus-4-5
+https://platform.claude.com/docs/en/about-claude/model-deprecations
+
+【政策】
+09 Opus 将拦预训练研究
+https://www.anthropic.com/news/expanding-safeguards-ai-research
+10 澳洲总理：明年为前沿 AI 立法
+https://www.pm.gov.au/media/press-conference-miami-usa
+
+【其他】
+11 PyPI 上有假冒 Claude SDK 的包
+https://www.island.io/blog/beyond-pypi-uncovering-new-malware-behind-a-fake-anthropic-sdk
+12 OpenAI 研究
+https://openai.com/index/human-oversight-of-ai-research
+13 Anthropic 在悉尼又租下一座数据中心
+https://www.aol.com/articles/australias-macquarie-technology-signs-anthropic-011809000.html
+
+【本周动手】用免费 key 调通一次 Gemini Helium（实测 8 分钟）
+需要：Google 账号、Mac 终端（Windows 用 Git Bash）
+1. 打开 aistudio.google.com，点 Get API key 建一个 key
+2. 复制下面那段命令，把 粘贴你的key 换掉，在终端里跑
+3. 跑通后把 key 放进项目的 .env，再把 .env 写进 .gitignore
+
+复制这段：
+export GEMINI_API_KEY="粘贴你的key"
+curl "https://generativelanguage.googleapis.com/v1beta/models/gemini-helium:generateContent" \
+  -H "x-goog-api-key: $GEMINI_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"contents":[{"parts":[{"text":"用一句话解释什么是 token"}]}]}'
+
+跑通的样子：终端返回一段 JSON，text 后面那句就是回答
+别踩：免费层的请求可能被拿去改进模型，别发个人信息和作业原文

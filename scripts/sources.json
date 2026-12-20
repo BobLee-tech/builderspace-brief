@@ -1,0 +1,34 @@
+{
+  "_说明": "leads.mjs 读的信息源。想加源就加一行：rss 放 RSS/Atom；sitemap 放没有 RSS 的官网；list 放网页上有日期的新闻列表；watch 放没有日期的规定页，正文变了才提醒；ghLatest 只看 GitHub 最新正式版。filter 留下命中的，exclude 去掉标题命中的；写 AI 要带 \\b，不然 said、wait 也会命中。tag 是建议分类，只是提示，分不分得对还要看原文。",
+  "rss": [
+    { "name": "OpenAI 新闻", "url": "https://openai.com/news/rss.xml", "tag": "产品/模型" },
+    { "name": "Google AI 博客", "url": "https://blog.google/technology/ai/rss/", "tag": "产品/模型" },
+    { "name": "Google DeepMind", "url": "https://deepmind.google/blog/rss.xml", "tag": "模型/研究" },
+    { "name": "Hugging Face 博客", "url": "https://huggingface.co/blog/feed.xml", "tag": "模型/开源" },
+    { "name": "Claude Code 发布", "url": "https://github.com/anthropics/claude-code/releases.atom", "tag": "产品", "max": 3 },
+    { "name": "GitHub Changelog", "url": "https://github.blog/changelog/feed/", "tag": "产品", "filter": "copilot|\\bAI\\b|agent|\\bmodels?\\b", "max": 6 },
+    { "name": "Simon Willison", "url": "https://simonwillison.net/atom/everything/", "tag": "线索", "exclude": "datasette|pyodide", "max": 8 },
+    { "name": "InnovationAus（澳洲）", "url": "https://www.innovationaus.com/feed/", "tag": "政策/澳洲", "filter": "\\bAI\\b|artificial intelligence" },
+    { "name": "iTnews（澳洲）", "url": "https://www.itnews.com.au/RSS/rss.ashx", "tag": "其他/澳洲", "filter": "\\bAI\\b|artificial intelligence|\\bLLMs?\\b|chatbot" },
+    { "name": "The Conversation 澳洲版 · AI", "url": "https://theconversation.com/au/topics/artificial-intelligence-ai-90/articles.atom", "tag": "政策/澳洲", "max": 6 },
+    { "name": "澳洲总理官网", "url": "https://www.pm.gov.au/rss.xml", "tag": "政策/澳洲", "filter": "\\bAI\\b|artificial intelligence", "max": 4 },
+    { "name": "欧盟数字政策", "url": "https://digital-strategy.ec.europa.eu/en/rss.xml", "tag": "政策", "filter": "\\bAI\\b|artificial intelligence", "max": 4 }
+  ],
+  "sitemap": [
+    { "name": "Anthropic 官网", "url": "https://www.anthropic.com/sitemap.xml", "match": "anthropic\\.com/(news|research|engineering)/[^/]+", "tag": "产品/模型/政策", "max": 10 },
+    { "name": "eSafety（澳洲）", "url": "https://www.esafety.gov.au/sitemap.xml", "match": "esafety\\.gov\\.au/newsroom/(media-releases|blogs)/[^/]+", "tag": "政策/澳洲", "max": 5 }
+  ],
+  "list": [
+    { "name": "澳洲工业部", "url": "https://www.industry.gov.au/news", "tag": "政策/澳洲", "split": "<span class=\"card-date\">", "date": "^\\s*(\\d{1,2} \\w+ 20\\d\\d)", "link": "class=\"card-link\" href ?=\"([^\"]+)\">([^<]+)", "summary": "card-summary\">([\\s\\S]*?)</div>", "filter": "\\bAI\\b|artificial intelligence", "max": 5 }
+  ],
+  "watch": [
+    { "name": "UNSW 学生页：作业里怎么用 AI", "url": "https://www.unsw.edu.au/student/managing-your-studies/academic-skills-support/toolkit/ai" },
+    { "name": "UNSW 教学页：考核里的 AI", "url": "https://www.unsw.edu.au/teaching/teaching-practice/ai-in-teaching-and-learning/ai-in-assessment" }
+  ],
+  "ghLatest": [
+    { "name": "Codex 正式版", "repo": "openai/codex", "tag": "产品" },
+    { "name": "Gemini CLI 正式版", "repo": "google-gemini/gemini-cli", "tag": "产品" }
+  ],
+  "hn": { "name": "Hacker News 高分帖（AI 相关）", "filter": "\\bAI\\b|LLM|GPT|Claude|Anthropic|OpenAI|Gemini|DeepSeek|Qwen|Llama|Mistral|agent|model|Opus|Sonnet|Codex|Cursor|Copilot", "minPoints": 150, "max": 25 },
+  "hf": { "name": "Hugging Face 热门模型", "max": 12 }
+}
