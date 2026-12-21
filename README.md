@@ -48,7 +48,7 @@ npm install && npx playwright install chromium   # 第一次
 node scripts/render.mjs issues/2026-12-21.json
 ```
 
-图和配文在 `out/` 里。脚本会检查缺字段、每张条数、字数、加粗、禁用词，出图后还会检查有没有一段话最后一行只剩一两个字。`✗` 必须改，`!` 尽量改。
+图和配文在 `out/` 里。每条要附 `proof`（原文原句），脚本会对照原文核对数字、日期和用词，见 [references/schema.md](references/schema.md)。脚本还会检查缺字段、每张条数、字数、加粗、禁用词，出图后还会检查有没有一段话最后一行只剩一两个字。`✗` 必须改，`!` 尽量改。
 
 早报还是晚报按出图时的悉尼时间自动定；要指定就加 `--slot am` 或 `--slot pm`。
 
@@ -74,6 +74,8 @@ node scripts/render.mjs issues/2026-12-21.json
 | `scripts/sources.json` | 默认的信息源清单 |
 | `references/config.md` | 自己的设置：时区、加减信息源、几个人共用往期。写在工作文件夹里，不用改代码 |
 | `scripts/render.mjs` | 检查 + 出图 + 生成配文 |
+| `scripts/verify.mjs` | 原文依据核对：每条的 `proof` 原句在不在原文里，图上的数字、日期、「开源」「免费」这类词有没有依据，媒体报道写没写「据」 |
+| `scripts/page.mjs` | 抓网页、取正文，拉线索和核对共用 |
 | `scripts/publish.mjs` | 把一期发到官网：在官网仓库开 PR，合并就上线。要先在设置里写 `site` |
 | `examples/` | 一期完整样刊 |
 
