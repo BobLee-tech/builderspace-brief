@@ -76,7 +76,7 @@
       "headline": "Gemini Helium 上线，API 免费层就能调",
       "short": "Gemini Helium 免费可调",
       "body": "接替 Gemini Hydrogen，**免费层和付费层都能用**。付费价每百万 token 输入 1.50、输出 7.50 美元，上下文 100 万。",
-      "take": "不想花钱的话，去 AI Studio 拿 key，调 `gemini-helium`。",
+      "take": "不想花钱就去 AI Studio 拿 key，调 `gemini-helium`。",
       "date": "12/18",
       "source": "Google",
       "url": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-helium/"
@@ -92,43 +92,43 @@
       "url": "https://openai.com/index/introducing-gpt-live-1-2/"
     },
     {
-      "watch": true,
       "due": "1/14",
-      "text": "**OpenAI API 下线旧模型**：`gpt-4o`、`gpt-4.1` 和 mini 版，\n官方建议换 `gpt-6-luna`",
+      "text": "**OpenAI API 下线旧模型**：`gpt-4o`、`gpt-4.1` 和 mini 版，官方建议换 `gpt-6-luna`",
       "source": "OpenAI",
-      "url": "https://developers.openai.com/api/docs/deprecations"
+      "url": "https://developers.openai.com/api/docs/deprecations",
+      "flag": "下线"
     },
     {
-      "watch": true,
       "due": "1/22",
-      "text": "**Claude API 下线 `claude-opus-4-5`**：\n官方建议换成 `claude-opus-5-5`",
+      "text": "**Claude API 下线 `claude-opus-4-5`**：官方建议换成 `claude-opus-5-5`",
       "source": "Anthropic",
-      "url": "https://platform.claude.com/docs/en/about-claude/model-deprecations"
+      "url": "https://platform.claude.com/docs/en/about-claude/model-deprecations",
+      "flag": "下线"
     }
   ],
   "policy": [
     {
-      "watch": true,
-      "headline": "Anthropic：下一代 Opus 起，拦下大模型预训练研究",
+      "headline": "Anthropic：下一代 Opus 起，\n拦下大模型预训练研究",
       "short": "Opus 将拦预训练研究",
       "body": "涉及 LLM 预训练数据、分词器、模型架构、优化器和 scaling 的请求，**不分模型大小一律拦下**，默认对所有用户生效。被拦的请求在 Claude 应用里会转给旧模型。",
       "take": "做 NLP、LLM 方向项目或科研的，提前备好别的模型。",
       "date": "12/18",
       "source": "Anthropic",
-      "url": "https://www.anthropic.com/news/expanding-safeguards-ai-research"
+      "url": "https://www.anthropic.com/news/expanding-safeguards-ai-research",
+      "flag": "新规"
     },
     {
-      "text": "**澳洲总理：明年为前沿 AI 立法**：开发商要接受独立评测、出事故要尽快上报，\n法案细节还没公布",
+      "text": "**澳洲总理：明年为前沿 AI 立法**：开发商要接受独立评测、出事故要尽快上报，法案细节还没公布",
       "source": "澳洲总理府",
       "url": "https://www.pm.gov.au/media/press-conference-miami-usa"
     }
   ],
   "other": [
     {
-      "watch": true,
       "text": "**PyPI 上有假冒 Claude SDK 的包**：据 Island，`anthropic-utils`、`claude-utils` 会偷密钥，装过的要重建环境、换掉 key",
       "source": "Island",
-      "url": "https://www.island.io/blog/beyond-pypi-uncovering-new-malware-behind-a-fake-anthropic-sdk"
+      "url": "https://www.island.io/blog/beyond-pypi-uncovering-new-malware-behind-a-fake-anthropic-sdk",
+      "flag": "安全"
     },
     {
       "text": "**OpenAI 研究**：问研究员自己 Codex 会话里的决定，43% 说不确定",
@@ -142,13 +142,19 @@
     }
   ],
   "build": {
-    "time": "5 分钟",
-    "title": "用 Claude Sheets 做一张下学期开销表",
-    "steps": [
-      "在 Claude 里说：\n**帮我做下学期开销表，房租、吃饭、交通分开记，按周汇总**",
-      "把周伙食费改成另一个数，看总数跟着变",
-      "问它：总数是用哪个公式算出来的"
+    "title": "用免费 key 调通一次 Gemini Helium",
+    "tested": "8 分钟",
+    "need": [
+      "Google 账号",
+      "Mac 终端（Windows 用 Git Bash）"
     ],
-    "cta": "做出来好用的，截图发群里。"
+    "steps": [
+      "打开 aistudio.google.com，点 **Get API key** 建一个 key",
+      "复制配文里那段命令，把 `粘贴你的key` 换掉，在终端里跑",
+      "跑通后把 key 放进项目的 `.env`，再把 `.env` 写进 `.gitignore`"
+    ],
+    "copy": "export GEMINI_API_KEY=\"粘贴你的key\"\ncurl \"https://generativelanguage.googleapis.com/v1beta/models/gemini-helium:generateContent\" \\\n  -H \"x-goog-api-key: $GEMINI_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"contents\":[{\"parts\":[{\"text\":\"用一句话解释什么是 token\"}]}]}'",
+    "result": "终端返回一段 JSON，`text` 后面那句就是回答",
+    "trap": "免费层的请求可能被拿去改进模型，别发个人信息和作业原文"
   }
 }

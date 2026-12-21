@@ -1,0 +1,32 @@
+/* 主题：paper（浅色）
+   和 night 是同一套系统，只把明暗反过来：米白纸面、黑色网点和描边。
+   长段落白底黑字更好读；在微信浅色界面里也不会像一块黑洞。 */
+:root {
+  --bg: #f4f4f2;
+  --surface: #ffffff;
+  --surface-2: #ffffff;
+  --ink: #050505;
+  --body: #3a3a3d;         /* 纸面 10.6:1 */
+  --mute: #6c6c72;         /* 纸面 4.9:1 */
+  --dim: #a9a9ae;
+  --rule: rgba(5,5,5,.10);
+  --rule-2: rgba(5,5,5,.2);
+  --pill: #050505;
+  --pill-ink: #f4f4f2;
+  --dither: url(assets/dither-dark.png);
+  --crosses: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='96' height='96'><path d='M48 44v8M44 48h8' stroke='black' stroke-opacity='.14' stroke-width='1'/></svg>");
+  --logo-dark: none; --logo-light: block;
+}
+html, body { background: #d9d9d6; }
+
+.mast .dither { opacity: .55; }
+.card { background: #fff; box-shadow: inset 0 0 0 var(--hair) var(--rule-2), 0 1px 2px rgba(5,5,5,.04), 0 24px 48px -28px rgba(5,5,5,.25); }
+.card p strong { box-shadow: inset 0 -0.42em 0 rgba(5,5,5,.09); }
+/* 本周动手在浅色版里反过来做成黑块，是整张图最重的一块 */
+.build {
+  background: #050505; --dither-band: url(assets/dither-band.png);
+  box-shadow: 0 30px 60px -30px rgba(5,5,5,.5);
+  --ink: #f4f4f2; --body: #c9c9cc; --mute: #8a8a90; --pill: #f4f4f2; --pill-ink: #050505;
+  --bg: #050505; --rule: rgba(244,244,242,.12); --rule-2: rgba(244,244,242,.22);
+}
+.build code { background: #1a1a1c; box-shadow: none; }

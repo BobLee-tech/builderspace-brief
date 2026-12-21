@@ -1,4 +1,4 @@
-BuilderSpace AI 日报｜12.20 周日（3 张图）
+BuilderSpace AI 早报｜12.20 周日（3 张图）
 这周两件和澳洲有关：Gemini 智能体免费上线，政府说明年给前沿 AI 立法
 
 原文链接（编号和图里对应）：
@@ -52,3 +52,19 @@ https://www.island.io/blog/beyond-pypi-uncovering-new-malware-behind-a-fake-anth
 https://openai.com/index/human-oversight-of-ai-research
 13 Anthropic 在悉尼又租下一座数据中心
 https://www.aol.com/articles/australias-macquarie-technology-signs-anthropic-011809000.html
+
+【本周动手】用免费 key 调通一次 Gemini Helium（实测 8 分钟）
+需要：Google 账号、Mac 终端（Windows 用 Git Bash）
+1. 打开 aistudio.google.com，点 Get API key 建一个 key
+2. 复制下面那段命令，把 粘贴你的key 换掉，在终端里跑
+3. 跑通后把 key 放进项目的 .env，再把 .env 写进 .gitignore
+
+复制这段：
+export GEMINI_API_KEY="粘贴你的key"
+curl "https://generativelanguage.googleapis.com/v1beta/models/gemini-helium:generateContent" \
+  -H "x-goog-api-key: $GEMINI_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"contents":[{"parts":[{"text":"用一句话解释什么是 token"}]}]}'
+
+跑通的样子：终端返回一段 JSON，text 后面那句就是回答
+别踩：免费层的请求可能被拿去改进模型，别发个人信息和作业原文
