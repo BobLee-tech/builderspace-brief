@@ -140,13 +140,11 @@ node <skill 目录>/scripts/render.mjs issues/2026-12-20.json --out out         
 
 交付时告诉用户：文件路径（Mac 上顺手 `open out` 打开文件夹）、每张图选了什么和为什么、哪些条目只有二手来源、动手有没有实测、哪些提醒没改，最后提醒一句「先交审核，过了再按 1、2、3 连着发，紧接着贴配文」。**不要替用户发到群里或任何平台。**
 
-### 7. 发到官网（审过之后，用户开口才做）
+### 7. 发到官网
 
-工作文件夹的 `brief.config.json` 里写了 `site` 才有这一步，没写就跳过。用户说审过了、要上官网，先试一遍，再正式开 PR：
+工作文件夹的 `brief.config.json` 里写了 `site` 才有这一步，没写就跳过。
 
-```bash
-node <skill 目录>/scripts/publish.mjs issues/2026-12-20.json --dry-run
-node <skill 目录>/scripts/publish.mjs issues/2026-12-20.json
-```
+- 设了 `"auto_pr": true`：出图时就自动在官网开（或更新）这一期的 PR。动手没实测的是草稿，实测后填好 `tested`、重出图就转成待审。把出图输出里的 PR 链接告诉用户。
+- 没设：用户说审过了、要上官网，再运行 `node <skill 目录>/scripts/publish.mjs issues/2026-12-20.json`（先加 `--dry-run`）。
 
-它在官网仓库开一个 PR，审核人合并才上线。把 PR 链接给用户。动手没实测、图比稿子旧、官网测试不过，它都会停下并说明原因：照着改，不要绕过。稿子改了要先重出图再发。设置见 [references/config.md](references/config.md)。
+上线要审核人在 PR 里回复「审过了」，检查通过后自动合并。**不要替审核人回复「审过了」，也不要自己合并。**动手没实测、图比稿子旧、官网测试不过，脚本都会停下并说明原因：照着改，不要绕过。设置见 [references/config.md](references/config.md)。
