@@ -18,6 +18,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { spawn } from "node:child_process";
 import { config, expand, localHour } from "./config.mjs";
+import { verify } from "./verify.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const TEMPLATE = path.join(ROOT, "template");
@@ -214,6 +215,14 @@ if (data.build) {
   checkText("build", [b.title, ...(b.need ?? []), ...(b.steps ?? []), b.result, b.trap].join(""));
 }
 
+// 原文依据核对（scripts/verify.mjs）：出图时是提醒，发官网时是错误。--no-verify 跳过（样刊、离线时）
+let checked = "";
+if (!flag("--no-verify")) {
+  const v = await verify(data, { outDir });
+  for (const p of v.problems) warns.push(`核对 ${p.n} ${p.title}：${p.msg}`);
+  for (const m of v.manual) warns.push(`核对 ${m.n} ${m.title}：${m.why}`);
+  checked = `，原文核对 ${v.total} 条里 ${v.problems.length + v.manual.length ? `${new Set([...v.problems, ...v.manual].map((x) => x.n)).size} 条有问题或要人看` : "全部通过"}`;
+}
 for (const e of errors) console.error("✗ " + e);
 for (const w of warns) console.warn("! " + w);
 if (errors.length) {
@@ -221,7 +230,7 @@ if (errors.length) {
   process.exit(1);
 }
 const summary = pages.map((p) => `${p.title ?? CATS[p.key].zh} ${p.secs.reduce((a, s) => a + s.items.length, 0)} 条`).join("，") + (boards.length ? `，热门榜 ${boards.map((b) => b.title).join(" + ")}` : "");
-console.log(`检查完：${pages.length} 张图（${summary}），${warns.length} 条提醒。`);
+console.log(`检查完：${pages.length} 张图（${summary}），${warns.length} 条提醒${checked}。`);
 if (flag("--check")) process.exit(0);
 
 // ---------- 拼 HTML ----------

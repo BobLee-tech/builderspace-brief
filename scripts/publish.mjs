@@ -22,6 +22,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { config, expand } from "./config.mjs";
+import { verify } from "./verify.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
@@ -87,6 +88,15 @@ console.log(`检查 ${file} …`);
 await live(process.execPath, [path.join(ROOT, "scripts", "render.mjs"), file, "--check", "--slot", slot]).catch(() =>
   fail("上面有 ✗，改完再发"),
 );
+
+// 原文依据核对：机器能确定的问题必须先改掉；核不了的列进 PR 让审核人看
+console.log("核对原文依据 …");
+const checked = await verify(data, { outDir });
+if (checked.problems.length) {
+  for (const p of checked.problems) console.error(`✗ ${p.n} ${p.title}：${p.msg}`);
+  fail(`原文核对有 ${checked.problems.length} 处问题，改完重出图再发`);
+}
+console.log(`  ${checked.total} 条都附了原文依据，${checked.total - new Set(checked.manual.map((m) => m.n)).size} 条机器核过${checked.manual.length ? `，${new Set(checked.manual.map((m) => m.n)).size} 条要人看` : ""}`);
 
 // 三张图：要么三张都有、而且比稿子新，要么不放
 let images = [];
@@ -187,16 +197,8 @@ try {
 
   const counts = ["product", "model", "policy", "other"].map((k) => (data[k] ?? []).length);
   const reviewer = site.reviewer;
-  // 审核人要对照原文的几条：带数字、价格、日期的，和只有媒体报道（「据 某某」）的。直接列出原文链接，点开就查
-  const all = ["product", "model", "policy", "other"].flatMap((k) => data[k] ?? []);
-  const strip = (s) => String(s ?? "").replace(/\*\*|`/g, "").replace(/\n/g, "");
-  const toCheck = all
-    .map((it, i) => {
-      const words = strip([it.headline, it.body, it.text].filter(Boolean).join(" "));
-      const why = [/\d/.test(words) && "数字", /(^|[：:，,。；\s])据\s*[^\s，,。]/.test(words) && "媒体报道"].filter(Boolean);
-      return why.length ? `- [ ] ${String(i + 1).padStart(2, "0")} ${it.headline ? strip(it.short ?? it.headline) : strip(it.text).split(/[：:]/)[0]}（${why.join("、")}）：${it.url}` : null;
-    })
-    .filter(Boolean);
+  // 机器核不了的几条（原文抓不到、原文没写日期），列出原文链接让审核人点开对照
+  const toCheck = checked.manual.map((m) => `- [ ] ${m.n} ${m.title}：${m.why}。${m.url}`);
   const body = [
     `${isNew ? "新的一期" : "更新"}：${label}${data.edition === "weekend" ? `（周末版 ${data.range ?? ""}）` : ""}`,
     "",
@@ -208,12 +210,13 @@ try {
     "",
     "预览：下面 Vercel 评论里的链接，打开后进 `/learn/ai-brief/" + id + "`。三张图在本 PR 的文件里。",
     "",
-    "对照原文核对这几条（数字、价格、日期和原文一致；「据 某某」没写成官方说法）：",
+    `机器已核对：${checked.total} 条都附了原文原句，图上的数字、价格、日期都能在原句里找到，「开源」「免费」「所有」这类词有原文支撑，媒体报道都写了「据」。`,
     "",
-    ...(toCheck.length ? toCheck : ["- 这期没有带数字或只有媒体报道的条目"]),
+    ...(toCheck.length ? ["要你对照原文看的：", "", ...toCheck, ""] : []),
+    "机器看不出来、请你看的：",
     "",
-    "再看：",
-    "",
+    "- [ ] 有没有漏掉重要条件（套餐、地区、年龄、许可证限制、预览版）",
+    "- [ ] 标题和「对你」有没有说过头",
     "- [ ] 动手有人做过，实测用时属实",
     "- [ ] 没有成员名字、没确认的合作方、作业代写相关内容",
     "",
