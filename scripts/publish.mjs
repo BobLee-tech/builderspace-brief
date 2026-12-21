@@ -1,11 +1,14 @@
 #!/usr/bin/env node
-// 把一期放上官网：在官网仓库开一个 PR，审核人合并就上线。
+// 把一期放上官网：在官网仓库开一个 PR，审核人在 PR 里回复「审过了」，检查通过后自动合并上线。
+// 同一期只有一个 PR：稿子改了、重出图再跑一次，就更新那个 PR。设了 site.auto_pr，出图时会自动跑。
+// 「动手」还没实测的，PR 开成草稿；填好 tested、重出图后自动转成待审。
 //
 // 用法：node scripts/publish.mjs issues/2026-12-21.json
 //         --slot am|pm（默认读 JSON 的 slot，没写就看 out/ 里出过哪一版的图）
 //         --out <目录>（图在哪，默认当前文件夹的 out/）
 //         --no-images（只放文字，不放三张图）
 //         --dry-run（照样复制、压图、检查、提交到临时副本，但不推送、不开 PR）
+//         --auto（出图时自动调用：没变化就安静退出）
 //         --config <文件>（默认当前文件夹的 brief.config.json）
 //
 // 官网仓库写在 brief.config.json 的 site 里，见 references/config.md。
@@ -62,8 +65,8 @@ if (!(await stat(path.join(repo, ".git")).catch(() => null))) fail(`${repo} 不�
 // ---------- 这一期 ----------
 const data = JSON.parse(await readFile(file, "utf8").catch((e) => fail(`读不了 ${file}：${e.message}`)));
 if (!/^\d{4}-\d\d-\d\d$/.test(data.date ?? "")) fail(`${file} 里没有 date，或者不是 2026-12-21 这种格式`);
-if (data.build && !data.build.tested)
-  fail("「动手」还没人实测（build 里没有 tested）。照着做一遍、把实测用时填进去再发；这期不放动手就删掉 build。");
+// 动手没实测：照样开 PR 给审核人先看，但开成草稿，审核人回复「审过了」也不会合并
+const untested = Boolean(data.build && !data.build.tested);
 
 const outDir = path.resolve(opt("--out", "out"));
 const shots = (await readdir(outDir).catch(() => [])).filter((f) => f.startsWith(`ai-brief-${data.date}-`) && f.endsWith(".png"));
@@ -100,11 +103,13 @@ if (!flag("--no-images")) {
 console.log(`\n从 ${remote}/${base} 拉最新的官网代码 …`);
 await git(repo, "fetch", "--quiet", remote, base).catch((e) => fail(`拉不下来官网仓库：${e.stderr || e.message}`));
 const tmp = await mkdtemp(path.join(os.tmpdir(), "brief-publish-"));
-const branch = `brief/${id}-${new Date().toISOString().slice(11, 19).replace(/:/g, "")}`;
-await git(repo, "worktree", "add", "--quiet", "-b", branch, tmp, `${remote}/${base}`);
+// 同一期固定一条分支，重发就覆盖它，PR 跟着更新。本地分支只在临时副本里用，用完删掉
+const branch = `brief/${id}`;
+const local = `brief-publish/${id}-${process.pid}`;
+await git(repo, "worktree", "add", "--quiet", "-b", local, tmp, `${remote}/${base}`);
 const cleanup = async () => {
   await git(repo, "worktree", "remove", "--force", tmp).catch(() => {});
-  await git(repo, "branch", "-D", branch).catch(() => {}); // 推上去的分支在远端，本地这条不用留
+  await git(repo, "branch", "-D", local).catch(() => {}); // 推上去的分支在远端，本地这条不用留
 };
 
 try {
@@ -134,6 +139,7 @@ try {
   const changed = (await git(tmp, "diff", "--cached", "--name-status")).split("\n").filter(Boolean);
   if (!changed.length) {
     console.log(`\n官网上的 ${id} 已经是这一版，不用再发。`);
+    if (flag("--auto")) console.log("（官网 PR 不用更新）");
     await cleanup();
     process.exit(0);
   }
@@ -159,37 +165,93 @@ try {
     process.exit(0);
   }
 
+  const env = { ...process.env };
+  if (site.gh_user) {
+    const tok = await run("gh", ["auth", "token", "--user", site.gh_user]).catch(() => null);
+    if (tok) env.GH_TOKEN = tok.stdout.trim();
+    else console.warn(`! gh 里没有登录 ${site.gh_user}，用 gh 当前的账号开 PR`);
+  }
+  const gh = (...a) =>
+    run("gh", a, { cwd: tmp, env }).then((r) => r.stdout.trim(), (e) => Promise.reject(new Error((e.stderr || e.message).trim())));
+  const open = JSON.parse(
+    await gh("pr", "list", "--head", branch, "--state", "open", "--json", "number,url,isDraft").catch((e) => {
+      throw new Error(`用 gh 查不了官网的 PR：${e.message}\n  先装好 gh 并登录（gh auth login）`);
+    }),
+  )[0];
+
   console.log(`\n推送 ${branch} …`);
-  await live("git", ["-C", tmp, "push", "--quiet", "-u", remote, branch]).catch(() => {
+  // 这条分支只放这一期，每次都从最新主分支重做，所以直接覆盖
+  await live("git", ["-C", tmp, "push", "--quiet", "--force", remote, `HEAD:refs/heads/${branch}`]).catch(() => {
     throw new Error("推送失败。确认你对官网仓库有写权限，没有就找技术负责人");
   });
 
-  const env = { ...process.env };
-  if (site.gh_user) {
-    const t = await run("gh", ["auth", "token", "--user", site.gh_user]).catch(() => null);
-    if (t) env.GH_TOKEN = t.stdout.trim();
-    else console.warn(`! gh 里没有登录 ${site.gh_user}，用 gh 当前的账号开 PR`);
-  }
   const counts = ["product", "model", "policy", "other"].map((k) => (data[k] ?? []).length);
+  const reviewer = site.reviewer;
+  // 审核人要对照原文的几条：带数字、价格、日期的，和只有媒体报道（「据 某某」）的。直接列出原文链接，点开就查
+  const all = ["product", "model", "policy", "other"].flatMap((k) => data[k] ?? []);
+  const strip = (s) => String(s ?? "").replace(/\*\*|`/g, "").replace(/\n/g, "");
+  const toCheck = all
+    .map((it, i) => {
+      const words = strip([it.headline, it.body, it.text].filter(Boolean).join(" "));
+      const why = [/\d/.test(words) && "数字", /(^|[：:，,。；\s])据\s*[^\s，,。]/.test(words) && "媒体报道"].filter(Boolean);
+      return why.length ? `- [ ] ${String(i + 1).padStart(2, "0")} ${it.headline ? strip(it.short ?? it.headline) : strip(it.text).split(/[：:]/)[0]}（${why.join("、")}）：${it.url}` : null;
+    })
+    .filter(Boolean);
   const body = [
     `${isNew ? "新的一期" : "更新"}：${label}${data.edition === "weekend" ? `（周末版 ${data.range ?? ""}）` : ""}`,
     "",
     `- 新闻 ${counts.reduce((a, b) => a + b, 0)} 条：产品 ${counts[0]}、模型 ${counts[1]}、政策 ${counts[2]}、其他 ${counts[3]}`,
     `- 三张图：${images.length ? "有，已压缩" : "没放"}`,
-    `- 动手：${data.build ? `有，实测 ${data.build.tested}` : "没有"}`,
+    `- 动手：${!data.build ? "没有" : untested ? "**还没实测**，所以是草稿。照着做一遍、填好 tested、重出图，这里会自动更新并转成待审" : `有，实测 ${data.build.tested}`}`,
+    "",
+    "## 审核",
+    "",
+    "预览：下面 Vercel 评论里的链接，打开后进 `/learn/ai-brief/" + id + "`。三张图在本 PR 的文件里。",
+    "",
+    "对照原文核对这几条（数字、价格、日期和原文一致；「据 某某」没写成官方说法）：",
+    "",
+    ...(toCheck.length ? toCheck : ["- 这期没有带数字或只有媒体报道的条目"]),
+    "",
+    "再看：",
+    "",
+    "- [ ] 动手有人做过，实测用时属实",
+    "- [ ] 没有成员名字、没确认的合作方、作业代写相关内容",
+    "",
+    `没问题就在这里回复 **审过了**${reviewer ? `（只认 @${reviewer}）` : ""}，检查通过后自动合并，几分钟后上线。要改就直接说哪里不对，改完重出图会更新这个 PR。`,
     "",
     "发布前已过：早报模板的检查、官网的早报测试。lint、类型和构建看 CI。",
     "",
-    `合并后上线：/learn/ai-brief/${id}`,
-    "",
     "由 builderspace-brief 的 scripts/publish.mjs 生成。",
   ].join("\n");
-  const bodyFile = path.join(os.tmpdir(), `brief-pr-${id}.md`);
+  const bodyFile = path.join(tmp, "..", `brief-pr-${id}-${process.pid}.md`);
   await writeFile(bodyFile, body);
-  const pr = await run("gh", ["pr", "create", "--base", base, "--head", branch, "--title", `AI 早报：${what} ${label}`, "--body-file", bodyFile], { cwd: tmp, env }).catch((e) => {
-    throw new Error(`分支推上去了，但 PR 没开成：${(e.stderr || e.message).trim()}\n  可以到 GitHub 上手动给 ${branch} 开 PR`);
-  });
-  console.log(`\nPR：${pr.stdout.trim()}\n审核人看过、合并之后，官网就上线这一期。`);
+  const title = `AI 早报：${what} ${label}`;
+  let url;
+  try {
+    if (open) {
+      await gh("pr", "edit", String(open.number), "--title", title, "--body-file", bodyFile);
+      if (open.isDraft && !untested) await gh("pr", "ready", String(open.number));
+      if (!open.isDraft && untested) await gh("pr", "ready", String(open.number), "--undo");
+      url = open.url;
+      console.log(`\n更新了原来的 PR：${url}`);
+    } else {
+      const extra = [...(untested ? ["--draft"] : [])];
+      url = await gh("pr", "create", "--base", base, "--head", branch, "--title", title, "--body-file", bodyFile, ...extra);
+      console.log(`\n开了 PR：${url}`);
+      // 指派给审核人，GitHub 会通知；开 PR 的就是审核人自己时，GitHub 不让请自己审，只指派
+      if (reviewer) {
+        await gh("pr", "edit", url, "--add-assignee", reviewer).catch((e) => console.warn(`! 没能指派给 ${reviewer}：${e.message}`));
+        const me = await gh("api", "user", "--jq", ".login").catch(() => "");
+        if (me.toLowerCase() !== reviewer.toLowerCase())
+          await gh("pr", "edit", url, "--add-reviewer", reviewer).catch((e) => console.warn(`! 没能请 ${reviewer} 审：${e.message}`));
+      }
+    }
+  } catch (e) {
+    throw new Error(`分支推上去了，但 PR 没弄好：${e.message}\n  可以到 GitHub 上手动给 ${branch} 开 PR`);
+  } finally {
+    await rm(bodyFile, { force: true });
+  }
+  console.log(untested ? "动手还没实测，PR 是草稿。实测后填好 tested、重出图，就会转成待审。" : `等审核人在 PR 里回复「审过了」，检查通过后自动合并上线。`);
   await cleanup();
 } catch (e) {
   await cleanup();
