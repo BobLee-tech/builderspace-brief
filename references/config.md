@@ -5,7 +5,7 @@
 ```json
 {
   "timezone": "Australia/Melbourne",
-  "site": { "repo": "~/Developer/club-site", "auto_pr": true, "reviewer": "club-lead" },
+  "site": { "repo": "~/Developer/club-site", "auto_pr": true, "auto_review": true, "reviewer": "club-lead" },
   "issues": ["~/OneDrive/AI日报/issues"],
   "sources": {
     "off": ["UNSW 学生页：作业里怎么用 AI", "UNSW 教学页：考核里的 AI"],
@@ -37,6 +37,7 @@
 | `dir` | 每期放在哪，默认 `src/content/briefs` |
 | `branch` / `remote` | 从哪条分支开 PR，默认 `origin` 的 `main` |
 | `auto_pr` | `true`：出图后自动开 PR。只发工作文件夹 `issues/` 里的稿子，样刊和测试稿不发；出图时加 `--no-publish` 跳过 |
+| `auto_review` | `true`：不等人审。独立 AI 评审签好、结论通过，就用发布账号回复「审过了」自动上线；PR 里附评审记录。官网的自动合并只认写在工作流里的账号，发布账号（`gh_user`）要是它 |
 | `reviewer` | 审核人的 GitHub 用户名：PR 指派给他，别人开的 PR 也会请他审 |
 | `gh_user` | `gh` 登录了几个 GitHub 账号时，用哪个开 PR |
 

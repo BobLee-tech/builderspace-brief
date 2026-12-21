@@ -99,6 +99,7 @@ export async function verify(data, { outDir = "out", fetchMissing = true } = {})
   const problems = []; // 机器能确定是错的
   const manual = []; // 机器核不了，要人看
   let auto = 0;
+  const sources = []; // 每条用的原文文件，给评审用
 
   // 缺的原文并行现抓
   const need = [...new Set(items.map((it) => it.url).filter((u) => u && !files.has(norm(u))))];
@@ -126,6 +127,7 @@ export async function verify(data, { outDir = "out", fetchMissing = true } = {})
     const words = [it.headline, it.body, it.take, it.text].filter(Boolean).join(" ");
     const proofs = [it.proof ?? []].flat().filter(Boolean);
     const src = files.get(norm(it.url));
+    sources.push({ n, title, url: it.url, file: src?.file ? path.join(outDir, src.file) : null });
 
     let host = "";
     try {
@@ -163,5 +165,5 @@ export async function verify(data, { outDir = "out", fetchMissing = true } = {})
     auto++;
   });
 
-  return { problems, manual, auto, total: items.length };
+  return { problems, manual, auto, total: items.length, sources };
 }

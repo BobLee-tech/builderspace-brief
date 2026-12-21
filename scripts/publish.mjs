@@ -23,6 +23,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { config, expand } from "./config.mjs";
 import { verify } from "./verify.mjs";
+import { checkReview } from "./review.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
@@ -97,6 +98,12 @@ if (checked.problems.length) {
   fail(`原文核对有 ${checked.problems.length} 处问题，改完重出图再发`);
 }
 console.log(`  ${checked.total} 条都附了原文依据，${checked.total - new Set(checked.manual.map((m) => m.n)).size} 条机器核过${checked.manual.length ? `，${new Set(checked.manual.map((m) => m.n)).size} 条要人看` : ""}`);
+
+// 自动评审（site.auto_review）：评审记录和这份稿子对得上、结论通过，才自动上线；不然 PR 先是草稿
+const autoReview = Boolean(site.auto_review);
+const rv = autoReview ? await checkReview(file, data, { outDir, slot }) : null;
+if (autoReview) console.log(rv.ok ? `自动评审：通过，改了 ${(rv.review.fixed ?? []).length} 处` : `自动评审：${rv.why}。PR 先开成草稿`);
+const draft = untested || (autoReview && !rv.ok);
 
 // 三张图：要么三张都有、而且比稿子新，要么不放
 let images = [];
@@ -198,6 +205,22 @@ try {
   const counts = ["product", "model", "policy", "other"].map((k) => (data[k] ?? []).length);
   const reviewer = site.reviewer;
   // 机器核不了的几条（原文抓不到、原文没写日期），列出原文链接让审核人点开对照
+  const reviewSection = (r) => {
+    if (!r.ok) return ["## 自动评审", "", `还没通过：${r.why}。评审通过、重新发布后，这里会更新并自动上线。`, ""];
+    const v = r.review;
+    const q = (s) => String(s ?? "").replace(/\n/g, " ");
+    return [
+      "## 自动评审：通过",
+      "",
+      "评审是一个没参与写稿的 AI，对照原文逐条看过。下面是它找到并改掉的地方，想学写早报的可以看看。",
+      "",
+      ...(v.fixed?.length
+        ? v.fixed.flatMap((f) => [`**${f.n}** ${q(f.why)}`, `- 原来：${q(f.before)}`, `- 改成：${q(f.after)}`, `- 原文：${q(f.source)}`, ""])
+        : ["这期没有要改的地方。", ""]),
+      ...(v.lessons?.length ? ["**这期最容易写错的**", "", ...v.lessons.map((l) => `- ${q(l)}`), ""] : []),
+      ...(v.items?.some((x) => x.manual) ? ["**机器核不了、评审亲自确认的**", "", ...v.items.filter((x) => x.manual).map((x) => `- ${x.n}：${q(x.manual)}`), ""] : []),
+    ];
+  };
   const toCheck = checked.manual.map((m) => `- [ ] ${m.n} ${m.title}：${m.why}。${m.url}`);
   const body = [
     `${isNew ? "新的一期" : "更新"}：${label}${data.edition === "weekend" ? `（周末版 ${data.range ?? ""}）` : ""}`,
@@ -205,8 +228,10 @@ try {
     `- 新闻 ${counts.reduce((a, b) => a + b, 0)} 条：产品 ${counts[0]}、模型 ${counts[1]}、政策 ${counts[2]}、其他 ${counts[3]}`,
     `- 三张图：${images.length ? "有，已压缩" : "没放"}`,
     `- 动手：${!data.build ? "没有" : untested ? "**还没实测**，所以是草稿。照着做一遍、填好 tested、重出图，这里会自动更新并转成待审" : `有，实测 ${data.build.tested}`}`,
+    ...(autoReview ? [`- 上线方式：自动评审${rv.ok ? "已通过，会自动回复「审过了」上线" : "还没通过"}；人工也可以随时在这里回复「审过了」或提意见`] : []),
     "",
-    "## 审核",
+    ...(autoReview ? reviewSection(rv) : []),
+    autoReview ? "## 想自己再看一眼的话" : "## 审核",
     "",
     "预览：下面 Vercel 评论里的链接，打开后进 `/learn/ai-brief/" + id + "`。三张图在本 PR 的文件里。",
     "",
@@ -233,12 +258,12 @@ try {
   try {
     if (open) {
       await gh("pr", "edit", String(open.number), "--title", title, "--body-file", bodyFile);
-      if (open.isDraft && !untested) await gh("pr", "ready", String(open.number));
-      if (!open.isDraft && untested) await gh("pr", "ready", String(open.number), "--undo");
+      if (open.isDraft && !draft) await gh("pr", "ready", String(open.number));
+      if (!open.isDraft && draft) await gh("pr", "ready", String(open.number), "--undo");
       url = open.url;
       console.log(`\n更新了原来的 PR：${url}`);
     } else {
-      const extra = [...(untested ? ["--draft"] : [])];
+      const extra = [...(draft ? ["--draft"] : [])];
       url = await gh("pr", "create", "--base", base, "--head", branch, "--title", title, "--body-file", bodyFile, ...extra);
       console.log(`\n开了 PR：${url}`);
       // 指派给审核人，GitHub 会通知；开 PR 的就是审核人自己时，GitHub 不让请自己审，只指派
@@ -254,7 +279,20 @@ try {
   } finally {
     await rm(bodyFile, { force: true });
   }
-  console.log(untested ? "动手还没实测，PR 是草稿。实测后填好 tested、重出图，就会转成待审。" : `等审核人在 PR 里回复「审过了」，检查通过后自动合并上线。`);
+  // 自动评审通过：用发布账号回复「审过了」，官网的 brief-approve 等检查通过后合并（分支、目录、提交的护栏都在那边）
+  if (autoReview && rv.ok && !untested) {
+    await gh("pr", "comment", url, "--body", `审过了（自动评审通过，改了 ${(rv.review.fixed ?? []).length} 处，评审记录见 PR 说明）`).then(
+      () => console.log("自动评审通过，已回复「审过了」：检查通过后自动合并上线。"),
+      (e) => console.warn(`! 没能回复「审过了」：${e.message}。到 PR 里手动回复一句就会上线`),
+    );
+  } else
+    console.log(
+      untested
+        ? "动手还没实测，PR 是草稿。实测后填好 tested、重出图，就会转成待审。"
+        : autoReview
+          ? "等自动评审通过后重新发布，就会自动上线。"
+          : `等审核人在 PR 里回复「审过了」，检查通过后自动合并上线。`,
+    );
   await cleanup();
 } catch (e) {
   await cleanup();

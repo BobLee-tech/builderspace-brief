@@ -75,6 +75,7 @@ node scripts/render.mjs issues/2026-12-21.json
 | `references/config.md` | 自己的设置：时区、加减信息源、几个人共用往期。写在工作文件夹里，不用改代码 |
 | `scripts/render.mjs` | 检查 + 出图 + 生成配文 |
 | `scripts/verify.mjs` | 原文依据核对：每条的 `proof` 原句在不在原文里，图上的数字、日期、「开源」「免费」这类词有没有依据，媒体报道写没写「据」 |
+| `scripts/review.mjs` | 独立 AI 评审：生成评审提示词，给评审记录签上稿子指纹；设了 `auto_review`，评审通过就自动上线 |
 | `scripts/page.mjs` | 抓网页、取正文，拉线索和核对共用 |
 | `scripts/publish.mjs` | 把一期发到官网：在官网仓库开 PR，合并就上线。要先在设置里写 `site` |
 | `examples/` | 一期完整样刊 |
