@@ -139,3 +139,14 @@ node <skill 目录>/scripts/render.mjs issues/2026-12-20.json --out out         
 - [ ] 没有成员名字、没确认的合作方、作业代写相关内容
 
 交付时告诉用户：文件路径（Mac 上顺手 `open out` 打开文件夹）、每张图选了什么和为什么、哪些条目只有二手来源、动手有没有实测、哪些提醒没改，最后提醒一句「先交审核，过了再按 1、2、3 连着发，紧接着贴配文」。**不要替用户发到群里或任何平台。**
+
+### 7. 发到官网（审过之后，用户开口才做）
+
+工作文件夹的 `brief.config.json` 里写了 `site` 才有这一步，没写就跳过。用户说审过了、要上官网，先试一遍，再正式开 PR：
+
+```bash
+node <skill 目录>/scripts/publish.mjs issues/2026-12-20.json --dry-run
+node <skill 目录>/scripts/publish.mjs issues/2026-12-20.json
+```
+
+它在官网仓库开一个 PR，审核人合并才上线。把 PR 链接给用户。动手没实测、图比稿子旧、官网测试不过，它都会停下并说明原因：照着改，不要绕过。稿子改了要先重出图再发。设置见 [references/config.md](references/config.md)。

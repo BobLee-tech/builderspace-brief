@@ -54,6 +54,8 @@ node scripts/render.mjs issues/2026-12-21.json
 
 时区、信息源、几个人共用往期，都能在工作文件夹的 `brief.config.json` 里改，不写就用默认，见 [references/config.md](references/config.md)。
 
+发到官网：`node scripts/publish.mjs issues/2026-12-21.json`（先加 `--dry-run` 试一遍），设置见 [references/config.md](references/config.md)。
+
 只想检查不出图：`node scripts/render.mjs issues/2026-12-21.json --check`
 
 ## 文件
@@ -72,6 +74,7 @@ node scripts/render.mjs issues/2026-12-21.json
 | `scripts/sources.json` | 默认的信息源清单 |
 | `references/config.md` | 自己的设置：时区、加减信息源、几个人共用往期。写在工作文件夹里，不用改代码 |
 | `scripts/render.mjs` | 检查 + 出图 + 生成配文 |
+| `scripts/publish.mjs` | 把一期发到官网：在官网仓库开 PR，合并就上线。要先在设置里写 `site` |
 | `examples/` | 一期完整样刊 |
 
 ## 规矩
